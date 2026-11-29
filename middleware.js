@@ -3203,7 +3203,62 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
         .join('')}</section>`
     : '';
 
-  const relatedLinks = [
+  const hubChildPaths = [];
+  const allCanonicalRoutes = Object.keys(ROUTE_DATA).filter(
+    (p) => p !== '/' && p !== '/mera-khata' && !ALIAS_CANONICAL_MAP[p]
+  );
+  if (canonicalPath === '/rashifal') {
+    hubChildPaths.push('/saptahik-rashifal', '/masik-rashifal');
+    for (const r of allCanonicalRoutes) {
+      if (r.endsWith('-rashifal') && !r.endsWith('-saptahik-rashifal') && !r.endsWith('-masik-rashifal')) {
+        hubChildPaths.push(r);
+      }
+    }
+  } else if (canonicalPath === '/saptahik-rashifal') {
+    hubChildPaths.push('/rashifal', '/masik-rashifal');
+    for (const r of allCanonicalRoutes) {
+      if (r.endsWith('-saptahik-rashifal')) hubChildPaths.push(r);
+    }
+  } else if (canonicalPath === '/masik-rashifal') {
+    hubChildPaths.push('/rashifal', '/saptahik-rashifal');
+    for (const r of allCanonicalRoutes) {
+      if (r.endsWith('-masik-rashifal')) hubChildPaths.push(r);
+    }
+  } else if (canonicalPath === '/naam-rashi') {
+    for (const r of allCanonicalRoutes) {
+      if (r.endsWith('-naam-rashi-swabhav')) hubChildPaths.push(r);
+    }
+  } else if (canonicalPath === '/puja-services') {
+    for (const r of allCanonicalRoutes) {
+      if (r.startsWith('/puja-') || r === '/rudrapur-jyotish') hubChildPaths.push(r);
+    }
+  } else if (canonicalPath === '/muhurat' || canonicalPath === '/panchang') {
+    for (const r of allCanonicalRoutes) {
+      if (
+        r.includes('muhurat') ||
+        r.includes('2027') ||
+        r.includes('choghadiya') ||
+        r.includes('rahukaal') ||
+        r.includes('puja-vidhi') ||
+        r.includes('vrat')
+      ) {
+        hubChildPaths.push(r);
+      }
+    }
+  } else if (canonicalPath === '/dharm-gyan-kosh') {
+    for (const r of allCanonicalRoutes) {
+      if (
+        !r.endsWith('-rashifal') &&
+        !r.endsWith('-naam-rashi-swabhav') &&
+        !r.startsWith('/puja-') &&
+        !LEGAL_POLICY_EDGE_PATHS.has(r)
+      ) {
+        hubChildPaths.push(r);
+      }
+    }
+  }
+
+  const baseRelatedLinks = [
     { href: '/', label: 'मुख्य पृष्ठ' },
     { href: '/panchang', label: 'आज का पंचांग' },
     { href: '/rashifal', label: 'आज का राशिफल' },
@@ -3216,8 +3271,23 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
     { href: '/dharm-gyan-kosh', label: 'धर्म ज्ञान कोष' },
     { href: '/puja-services', label: 'वैदिक पूजा सेवाएं' },
     { href: '/about', label: 'आचार्य परिचय' }
-  ]
-    .filter((l) => l.href !== canonicalPath)
+  ];
+  const seenHref = new Set([canonicalPath]);
+  const combinedLinks = [];
+  for (const l of baseRelatedLinks) {
+    if (!seenHref.has(l.href)) {
+      seenHref.add(l.href);
+      combinedLinks.push(l);
+    }
+  }
+  for (const hp of hubChildPaths) {
+    if (!seenHref.has(hp) && ROUTE_DATA[hp]) {
+      seenHref.add(hp);
+      const shortLbl = String(ROUTE_DATA[hp].title || hp).split('—')[0].split('|')[0].trim();
+      combinedLinks.push({ href: hp, label: shortLbl });
+    }
+  }
+  const relatedLinks = combinedLinks
     .map(
       (l) =>
         `<a href="${l.href}" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid rgba(251,191,36,0.35);color:#fef3c7;font-size:12px;text-decoration:none;">${escapeEdgeHtml(l.label)}</a>`
@@ -3402,8 +3472,16 @@ async function renderCanonicalSubpageAtEdge(url, normalizedPath, isProd) {
     const edgeJsonLd = buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc, ogImageUrl, chunk);
     html = html.replace(/<\/head>/i, () => `    ${edgeJsonLd}\n  </head>`);
 
-    // 4. Strip homepage-only static shell blocks & convert brand <h1> to <span> so the route has one true <h1>
+    // 4. Strip homepage-only static shell blocks, trim 27KB home panchang boot script on non-panchang routes & convert brand <h1> to <span>
     html = html.replace(/<!--\s*PJ_HOME_ONLY_START\s*-->[\s\S]*?<!--\s*PJ_HOME_ONLY_END\s*-->/i, '');
+    const needsPanchangBootData =
+      canonicalPath === '/panchang' ||
+      canonicalPath === '/aaj-ka-choghadiya' ||
+      canonicalPath === '/aaj-ka-rahukaal' ||
+      canonicalPath === '/muhurat';
+    if (!needsPanchangBootData) {
+      html = html.replace(/<script\s+id=["']panditji-standalone-config["'][^>]*>[\s\S]*?<\/script>/i, '');
+    }
     html = html.replace(
       /<h1(\s+[^>]*id=["']pj-shell-brand-h1["'][^>]*)>([\s\S]*?)<\/h1>/i,
       '<span$1>$2</span>'
@@ -4309,7 +4387,18 @@ ${itemsXml}
     return safeEdgeRedirect(`${SITE_ORIGIN}${cleanRedirectPath}${url.search}`, 308);
   }
 
-  // 8. Canonical Edge HTML Injection for all 166 Known Subpages (No 166 static folders required on GitHub!)
+  // Enforce lowercase canonical path via 308 (e.g. /Panchang -> /panchang)
+  if (!isAssetOrSystemPath && pathname !== normalizedPath && (ROUTE_DATA[normalizedPath] || ALIAS_CANONICAL_MAP[normalizedPath])) {
+    const targetLower = ALIAS_CANONICAL_MAP[normalizedPath] || normalizedPath;
+    return safeEdgeRedirect(`${SITE_ORIGIN}${targetLower}${url.search}`, 308);
+  }
+
+  // Consolidate Alias URLs (e.g. /shubh-muhurat -> /muhurat, /about-us -> /about) via 301 Permanent Redirect
+  if (ALIAS_CANONICAL_MAP[normalizedPath]) {
+    return safeEdgeRedirect(`${SITE_ORIGIN}${ALIAS_CANONICAL_MAP[normalizedPath]}${url.search}`, 301);
+  }
+
+  // 8. Canonical Edge HTML Injection for all 136 Primary Subpages (No 166 static folders required on GitHub!)
   const isKnownCanonicalRoute = Boolean(ROUTE_DATA[normalizedPath]);
   if (isKnownCanonicalRoute) {
     if (normalizedPath !== '/') {
@@ -4320,13 +4409,22 @@ ${itemsXml}
     );
   }
 
-  // 9. Genuine 410 Gone for Unknown Paths & Legacy Multi-Segment Canonical 301 Preservation
+  // 9. Standard 404 Not Found for Unknown Paths & Legacy Multi-Segment Canonical 301 Preservation
   if (!isKnownCanonicalRoute && !isAssetOrSystemPath) {
     const resolved = resolveRouteInfo(normalizedPath, url.searchParams);
     if (resolved?.path && resolved.path !== '/' && ROUTE_DATA[resolved.path]) {
       return safeEdgeRedirect(`${SITE_ORIGIN}${resolved.path}`, 301);
     }
-    return sendEdge410Gone(pathname);
+    const safeBadPath = escapeEdgeHtml(pathname || '/');
+    const html404 = `<!doctype html><html lang="hi"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><meta name="robots" content="noindex, nofollow" /><title>404 — पृष्ठ नहीं मिला | पण्डित जी ऑनलाइन</title></head><body style="background:#0f172a;color:#fef3c7;font-family:system-ui,sans-serif;padding:40px;text-align:center;"><h1>404 — पृष्ठ उपलब्ध नहीं है</h1><p>अनुरोधित पता (<code>${safeBadPath}</code>) उपलब्ध नहीं है।</p><p><a href="${SITE_ORIGIN}/" style="color:#fbbf24;">मुख्य पृष्ठ</a> • <a href="${SITE_ORIGIN}/panchang" style="color:#fbbf24;">आज का पंचांग</a> • <a href="${SITE_ORIGIN}/rashifal" style="color:#fbbf24;">आज का राशिफल</a> • <a href="${SITE_ORIGIN}/janam-kundali" style="color:#fbbf24;">जन्म कुंडली</a></p></body></html>`;
+    return new Response(html404, {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'Cache-Control': 'public, max-age=300'
+      }
+    });
   }
 
   return edgePassThrough(
