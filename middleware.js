@@ -85,7 +85,7 @@ const GARBAGE_GONE_PATHS = new Set([
   '/assets/'
 ]);
 
-const SYSTEM_NOINDEX_PATH_RE = /^\/(?:api\/|seo-data\.json|admin-download-manifest\.json|app-engine\.(?:txt|html)|ai-catalog\.json|llms\.txt|\.well-known\/|404\.html|download-center(?:\/|$)|mera-khata(?:\/|$)|indexnow\.txt)/i;
+const SYSTEM_NOINDEX_PATH_RE = /^\/(?:api\/|seo-data\.json|seo-chunks\/|admin-download-manifest\.json|app-engine\.(?:txt|html)|ai-catalog\.json|llms\.txt|\.well-known\/|404\.html|download-center(?:\/|$)|mera-khata(?:\/|$)|indexnow\.txt)/i;
 
 function isProductionHost(hostname) {
   const h = String(hostname || '').toLowerCase();
@@ -3118,6 +3118,326 @@ function getEdgeIstDateInfo(canonicalPath) {
   };
 }
 
+function escapeEdgeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function routePathToEdgeChunkFile(routePath) {
+  const clean = String(routePath || '/')
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  if (!clean) return 'home.json';
+  const safeName = clean.replace(/\//g, '__').replace(/[^a-z0-9_-]/g, '-');
+  return `${safeName || 'home'}.json`;
+}
+
+function upsertEdgeMetaTag(html, attrName, attrValue, content) {
+  const safeVal = escapeEdgeHtml(content);
+  const re = new RegExp(
+    `<meta\\s+[^>]*${attrName}=["']${attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*\\/?>`,
+    'i'
+  );
+  const tag = `<meta ${attrName}="${attrValue}" content="${safeVal}" />`;
+  if (re.test(html)) {
+    return html.replace(re, () => tag);
+  }
+  return html.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+}
+
+function setSingleEdgeCanonical(html, canonicalHref) {
+  const safeHref = escapeEdgeHtml(canonicalHref);
+  const tag = `<link rel="canonical" id="pj-canonical-link" href="${safeHref}" />`;
+  let replaced = false;
+  const out = html.replace(/<link\b[^>]*\brel=["']canonical["'][^>]*\/?>/gi, () => {
+    if (replaced) return '';
+    replaced = true;
+    return tag;
+  });
+  if (!replaced) {
+    return out.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+  }
+  return out;
+}
+
+function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk) {
+  const h1Text = (chunk && chunk.h1) || routeTitle;
+  const subtitleText = (chunk && (chunk.subtitle || chunk.description)) || routeDesc;
+  const breadcrumbText = (chunk && chunk.breadcrumb) || h1Text.split('—')[0].trim();
+  const badgeText = (chunk && chunk.badge) || 'पण्डित जी ऑनलाइन • प्रमाणित वैदिक ज्योतिष';
+  const sections = Array.isArray(chunk && chunk.sections) ? chunk.sections : [];
+  const faqs = Array.isArray(chunk && chunk.faq) ? chunk.faq : [];
+
+  const sectionsHtml = sections.length
+    ? sections
+        .map((sec) => {
+          const paras = Array.isArray(sec.paragraphs)
+            ? sec.paragraphs
+                .map((p) => `<p style="margin:0 0 10px;color:#e2e8f0;font-size:14px;line-height:1.7;">${escapeEdgeHtml(p)}</p>`)
+                .join('')
+            : '';
+          const bullets =
+            Array.isArray(sec.bullets) && sec.bullets.length
+              ? `<ul style="margin:8px 0 0;padding-left:20px;color:#fef3c7;font-size:13.5px;line-height:1.65;">${sec.bullets
+                  .map((b) => `<li style="margin-bottom:4px;">${escapeEdgeHtml(b)}</li>`)
+                  .join('')}</ul>`
+              : '';
+          return `<section style="margin-top:16px;padding:16px;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.28);"><h2 style="margin:0 0 10px;font-size:17px;font-weight:800;color:#fde047;line-height:1.4;">${escapeEdgeHtml(sec.heading)}</h2>${paras}${bullets}</section>`;
+        })
+        .join('')
+    : `<section style="margin-top:16px;padding:16px;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.28);"><p style="margin:0;color:#e2e8f0;font-size:14px;line-height:1.7;">${escapeEdgeHtml(subtitleText)}</p></section>`;
+
+  const faqHtml = faqs.length
+    ? `<section style="margin-top:18px;padding:16px;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.28);"><h2 style="margin:0 0 10px;font-size:16px;font-weight:800;color:#fde047;">अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>${faqs
+        .slice(0, 6)
+        .map(
+          (item) =>
+            `<details open style="margin-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.16);padding-bottom:8px;"><summary style="font-weight:700;color:#fef3c7;font-size:14px;cursor:pointer;">${escapeEdgeHtml(item.q)}</summary><p style="margin:6px 0 0;color:#cbd5e1;font-size:13.5px;line-height:1.65;">${escapeEdgeHtml(item.a)}</p></details>`
+        )
+        .join('')}</section>`
+    : '';
+
+  const relatedLinks = [
+    { href: '/', label: 'मुख्य पृष्ठ' },
+    { href: '/panchang', label: 'आज का पंचांग' },
+    { href: '/rashifal', label: 'आज का राशिफल' },
+    { href: '/saptahik-rashifal', label: 'साप्ताहिक राशिफल' },
+    { href: '/masik-rashifal', label: 'मासिक राशिफल' },
+    { href: '/janam-kundali', label: 'निःशुल्क जन्म कुंडली' },
+    { href: '/kundali-milan', label: '36 गुण मिलान' },
+    { href: '/muhurat', label: 'शुभ मुहूर्त 2026-27' },
+    { href: '/naam-rashi', label: 'नाम से राशि जानें' },
+    { href: '/dharm-gyan-kosh', label: 'धर्म ज्ञान कोष' },
+    { href: '/puja-services', label: 'वैदिक पूजा सेवाएं' },
+    { href: '/about', label: 'आचार्य परिचय' }
+  ]
+    .filter((l) => l.href !== canonicalPath)
+    .map(
+      (l) =>
+        `<a href="${l.href}" style="display:inline-block;padding:5px 10px;margin:3px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid rgba(251,191,36,0.35);color:#fef3c7;font-size:12px;text-decoration:none;">${escapeEdgeHtml(l.label)}</a>`
+    )
+    .join('');
+
+  return `<article id="pj-route-static-article" data-route="${escapeEdgeHtml(canonicalPath)}" style="max-width:960px;margin:0 auto;padding:20px 16px;border-radius:20px;background:rgba(11,15,25,0.88);border:1px solid rgba(251,191,36,0.38);color:#fff8e7;"><nav aria-label="Breadcrumb" style="font-size:12px;color:#fcd34d;margin-bottom:10px;"><a href="/" style="color:#fde68a;text-decoration:none;">मुख्य पृष्ठ</a> <span aria-hidden="true">›</span> <span>${escapeEdgeHtml(breadcrumbText)}</span></nav><div style="display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:11px;font-weight:700;margin-bottom:10px;">${escapeEdgeHtml(badgeText)}</div><h1 style="margin:0 0 8px;font-size:24px;font-weight:900;line-height:1.35;color:#fef08a;">${escapeEdgeHtml(h1Text)}</h1><p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#fde68a;">${escapeEdgeHtml(subtitleText)}</p>${sectionsHtml}${faqHtml}<nav aria-label="संबंधित वैदिक पृष्ठ" style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(251,191,36,0.22);">${relatedLinks}</nav></article>`;
+}
+
+function buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc, ogImageUrl, chunk) {
+  const dateInfo = getEdgeIstDateInfo(canonicalPath);
+  const breadcrumbName = (chunk && chunk.breadcrumb) || routeTitle.split('—')[0].trim();
+  const graph = [
+    {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: routeTitle,
+      description: routeDesc,
+      inLanguage: 'hi-IN',
+      datePublished: dateInfo.datePublishedIso,
+      dateModified: dateInfo.dateModifiedIso,
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: ogImageUrl,
+        width: 1200,
+        height: 630
+      },
+      isPartOf: {
+        '@type': 'WebSite',
+        '@id': `${SITE_ORIGIN}/#website`,
+        url: `${SITE_ORIGIN}/`,
+        name: 'Pandit Ji Online'
+      }
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${canonicalUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Pandit Ji Online (Home)',
+          item: `${SITE_ORIGIN}/`
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: breadcrumbName,
+          item: canonicalUrl
+        }
+      ]
+    }
+  ];
+
+  const faqs = Array.isArray(chunk && chunk.faq) ? chunk.faq : [];
+  if (faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      name: `${routeTitle} — FAQ`,
+      mainEntity: faqs.slice(0, 8).map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.a
+        }
+      }))
+    });
+  }
+
+  const safeJson = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(
+    /<\/script>/gi,
+    '<\\/script>'
+  );
+  return `<script id="pj-edge-route-jsonld" type="application/ld+json">${safeJson}</script>`;
+}
+
+async function renderCanonicalSubpageAtEdge(url, normalizedPath, isProd) {
+  const canonicalPath = ALIAS_CANONICAL_MAP[normalizedPath] || normalizedPath;
+  const canonicalUrl = canonicalPath === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${canonicalPath}`;
+  const routeEntry = ROUTE_DATA[canonicalPath] || ROUTE_DATA[normalizedPath] || ROUTE_DATA['/'];
+  const chunkFile = routePathToEdgeChunkFile(canonicalPath);
+
+  try {
+    const shellUrl = new URL('/', url.origin);
+    const chunkUrl = new URL(`/seo-chunks/${chunkFile}`, url.origin);
+
+    const [shellRes, chunkRes] = await Promise.all([
+      fetch(shellUrl.toString(), {
+        headers: {
+          'x-pj-internal-shell': '1',
+          accept: 'text/html'
+        }
+      }),
+      fetch(chunkUrl.toString(), {
+        headers: { accept: 'application/json' }
+      }).catch(() => null)
+    ]);
+
+    if (!shellRes || !shellRes.ok) {
+      return edgePassThrough(
+        !isProd || SYSTEM_NOINDEX_PATH_RE.test(normalizedPath)
+          ? { 'x-robots-tag': 'noindex, nofollow' }
+          : null
+      );
+    }
+
+    let html = await shellRes.text();
+    let chunk = null;
+    if (chunkRes && chunkRes.ok) {
+      try {
+        const parsed = await chunkRes.json();
+        if (parsed && typeof parsed === 'object') chunk = parsed;
+      } catch {
+        chunk = null;
+      }
+    }
+
+    const routeTitle = (chunk && chunk.title) || routeEntry.title;
+    const routeDesc = (chunk && chunk.description) || routeEntry.desc;
+    const routeKeywords = (chunk && chunk.keywords) || '';
+    const ogCardFile = resolveOgCardFilenameForPathEdge(canonicalPath);
+    const ogImageUrl = `${SITE_ORIGIN}/og-card/${ogCardFile}`;
+    const isNoindex = !isProd || SYSTEM_NOINDEX_PATH_RE.test(normalizedPath) || SYSTEM_NOINDEX_PATH_RE.test(canonicalPath);
+
+    // 1. Replace <title>, meta description, keywords, robots & single canonical
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeEdgeHtml(routeTitle)}</title>`);
+    html = upsertEdgeMetaTag(html, 'name', 'title', routeTitle);
+    html = upsertEdgeMetaTag(html, 'name', 'description', routeDesc);
+    if (routeKeywords) {
+      html = upsertEdgeMetaTag(html, 'name', 'keywords', routeKeywords);
+    }
+    html = setSingleEdgeCanonical(html, canonicalUrl);
+
+    if (isNoindex) {
+      html = upsertEdgeMetaTag(html, 'name', 'robots', 'noindex, nofollow');
+      html = upsertEdgeMetaTag(html, 'name', 'googlebot', 'noindex, nofollow');
+      html = upsertEdgeMetaTag(html, 'name', 'bingbot', 'noindex, nofollow');
+    }
+
+    // 2. Replace OpenGraph & Twitter metadata with route-specific values
+    html = upsertEdgeMetaTag(html, 'property', 'og:type', 'article');
+    html = upsertEdgeMetaTag(html, 'property', 'og:title', routeTitle);
+    html = upsertEdgeMetaTag(html, 'property', 'og:description', routeDesc);
+    html = upsertEdgeMetaTag(html, 'property', 'og:url', canonicalUrl);
+    html = upsertEdgeMetaTag(html, 'property', 'og:image', ogImageUrl);
+    html = upsertEdgeMetaTag(html, 'property', 'og:image:url', ogImageUrl);
+    html = upsertEdgeMetaTag(html, 'property', 'og:image:secure_url', ogImageUrl);
+    html = upsertEdgeMetaTag(html, 'property', 'og:image:alt', routeTitle);
+    html = html.replace(
+      /<link\s+rel=["']image_src["'][^>]*\/?>/i,
+      () => `<link rel="image_src" href="${escapeEdgeHtml(ogImageUrl)}" />`
+    );
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:title', routeTitle);
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:description', routeDesc);
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:url', canonicalUrl);
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:image', ogImageUrl);
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:image:src', ogImageUrl);
+    html = upsertEdgeMetaTag(html, 'name', 'twitter:image:alt', routeTitle);
+
+    // 3. Strip static homepage FAQPage from primary JSON-LD and inject route-specific JSON-LD
+    html = html.replace(
+      /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+      (fullMatch, jsonBody) => {
+        if (fullMatch.includes('pj-edge-')) return fullMatch;
+        try {
+          const parsed = JSON.parse(String(jsonBody).trim());
+          if (parsed && Array.isArray(parsed['@graph'])) {
+            parsed['@graph'] = parsed['@graph'].filter(
+              (node) => node && node['@type'] !== 'FAQPage' && node['@type'] !== 'WebPage'
+            );
+            return `<script id="pj-static-home-jsonld" type="application/ld+json">${JSON.stringify(parsed)}</script>`;
+          }
+        } catch {
+          // leave untouched
+        }
+        return fullMatch;
+      }
+    );
+    const edgeJsonLd = buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc, ogImageUrl, chunk);
+    html = html.replace(/<\/head>/i, () => `    ${edgeJsonLd}\n  </head>`);
+
+    // 4. Strip homepage-only static shell blocks & convert brand <h1> to <span> so the route has one true <h1>
+    html = html.replace(/<!--\s*PJ_HOME_ONLY_START\s*-->[\s\S]*?<!--\s*PJ_HOME_ONLY_END\s*-->/i, '');
+    html = html.replace(
+      /<h1(\s+[^>]*id=["']pj-shell-brand-h1["'][^>]*)>([\s\S]*?)<\/h1>/i,
+      '<span$1>$2</span>'
+    );
+
+    // 5. Inject visible semantic route SSR article directly into <main id="pj-shell-main-area">
+    const articleHtml = buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk);
+    html = html.replace(
+      /(<main\b[^>]*id=["']pj-shell-main-area["'][^>]*>)/i,
+      (_m, openMain) => `${openMain}\n${articleHtml}\n`
+    );
+
+    return new Response(html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
+        'X-Robots-Tag': isNoindex
+          ? 'noindex, nofollow'
+          : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+        'Vary': 'User-Agent',
+        'Link': `</ai-catalog.json>; rel="ai-catalog", </ai-catalog.json>; rel="ard"`
+      }
+    });
+  } catch (err) {
+    console.error('[middleware:subpage-render]', normalizedPath, err);
+    return edgePassThrough(
+      !isProd || SYSTEM_NOINDEX_PATH_RE.test(normalizedPath)
+        ? { 'x-robots-tag': 'noindex, nofollow' }
+        : null
+    );
+  }
+}
+
 async function middleware(request) {
   try {
   if (!request || typeof request.url !== 'string') {
@@ -3932,7 +4252,7 @@ ${itemsXml}
   const isGoogleOrAuditBot = /googlebot|feedfetcher-google|google-favicon|google favicon|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|apis-google|chrome-lighthouse|pagespeed|ptst|gtmetrix|bingbot|yandexbot|baiduspider|duckduckbot/i.test(ua);
   const isSocialBot =
     !isGoogleOrAuditBot &&
-    /whatsapp|facebookexternalhit|facebot|meta-externalagent|instagram|threads|telegram|twitterbot|linkedinbot|slackbot|discordbot|pinterest|vkshare|skypeuripreview|embedly|quora|outbrain|redditbot|tumblr|bitlybot|viber|line|snapchat|applebot|okhttp|dalvik/i.test(ua);
+    /whatsapp|facebookexternalhit|facebot|meta-externalagent|instagram|threads|telegram|twitterbot|linkedinbot|slackbot|discordbot|pinterest|vkshare|skypeuripreview|embedly|quora|outbrain|redditbot|tumblr|bitlybot|viber|line|snapchat|okhttp|dalvik/i.test(ua);
   const isPreviewQuery = url.searchParams.get('__social_preview') === '1';
 
   if (isSocialBot || isPreviewQuery) {
@@ -3989,9 +4309,12 @@ ${itemsXml}
     return safeEdgeRedirect(`${SITE_ORIGIN}${cleanRedirectPath}${url.search}`, 308);
   }
 
-  // 8. Zero-Latency Static Pre-Rendered Route Delivery (110 Pre-Rendered dist/<route>/index.html pages on Vercel CDN)
+  // 8. Canonical Edge HTML Injection for all 166 Known Subpages (No 166 static folders required on GitHub!)
   const isKnownCanonicalRoute = Boolean(ROUTE_DATA[normalizedPath]);
   if (isKnownCanonicalRoute) {
+    if (normalizedPath !== '/') {
+      return await renderCanonicalSubpageAtEdge(url, normalizedPath, isProd);
+    }
     return edgePassThrough(
       !isProd || SYSTEM_NOINDEX_PATH_RE.test(pathname) ? { 'x-robots-tag': 'noindex, nofollow' } : null
     );
