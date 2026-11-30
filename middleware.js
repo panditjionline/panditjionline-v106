@@ -223,7 +223,6 @@ Allow: /og-svg/
 Allow: /deities/
 
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
-Sitemap: ${SITE_ORIGIN}/feed.xml
 `;
 }
 
@@ -3207,55 +3206,88 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
   const allCanonicalRoutes = Object.keys(ROUTE_DATA).filter(
     (p) => p !== '/' && p !== '/mera-khata' && !ALIAS_CANONICAL_MAP[p]
   );
-  if (canonicalPath === '/rashifal') {
-    hubChildPaths.push('/saptahik-rashifal', '/masik-rashifal');
-    for (const r of allCanonicalRoutes) {
-      if (r.endsWith('-rashifal') && !r.endsWith('-saptahik-rashifal') && !r.endsWith('-masik-rashifal')) {
-        hubChildPaths.push(r);
-      }
-    }
-  } else if (canonicalPath === '/saptahik-rashifal') {
-    hubChildPaths.push('/rashifal', '/masik-rashifal');
-    for (const r of allCanonicalRoutes) {
-      if (r.endsWith('-saptahik-rashifal')) hubChildPaths.push(r);
-    }
-  } else if (canonicalPath === '/masik-rashifal') {
-    hubChildPaths.push('/rashifal', '/saptahik-rashifal');
-    for (const r of allCanonicalRoutes) {
-      if (r.endsWith('-masik-rashifal')) hubChildPaths.push(r);
-    }
-  } else if (canonicalPath === '/naam-rashi') {
-    for (const r of allCanonicalRoutes) {
-      if (r.endsWith('-naam-rashi-swabhav')) hubChildPaths.push(r);
-    }
-  } else if (canonicalPath === '/puja-services') {
-    for (const r of allCanonicalRoutes) {
-      if (r.startsWith('/puja-') || r === '/rudrapur-jyotish') hubChildPaths.push(r);
-    }
-  } else if (canonicalPath === '/muhurat' || canonicalPath === '/panchang') {
-    for (const r of allCanonicalRoutes) {
-      if (
-        r.includes('muhurat') ||
+
+  const dailyRashiRoutes = allCanonicalRoutes.filter(
+    (r) => r.endsWith('-rashifal') && !r.endsWith('-saptahik-rashifal') && !r.endsWith('-masik-rashifal')
+  );
+  const weeklyRashiRoutes = allCanonicalRoutes.filter((r) => r.endsWith('-saptahik-rashifal'));
+  const monthlyRashiRoutes = allCanonicalRoutes.filter((r) => r.endsWith('-masik-rashifal'));
+  const naamLetterRoutes = allCanonicalRoutes.filter((r) => r.endsWith('-naam-rashi-swabhav'));
+  const pujaDetailRoutes = allCanonicalRoutes.filter(
+    (r) => (r.startsWith('/puja-') && r !== '/puja-services') || r === '/rudrapur-jyotish'
+  );
+  const muhuratFestivalRoutes = allCanonicalRoutes.filter(
+    (r) =>
+      r !== '/muhurat' &&
+      r !== '/panchang' &&
+      (r.includes('muhurat') ||
         r.includes('2027') ||
         r.includes('choghadiya') ||
         r.includes('rahukaal') ||
         r.includes('puja-vidhi') ||
-        r.includes('vrat')
-      ) {
-        hubChildPaths.push(r);
-      }
+        r.includes('vrat') ||
+        r.includes('grahan'))
+  );
+  const categorizedSet = new Set([
+    ...dailyRashiRoutes,
+    ...weeklyRashiRoutes,
+    ...monthlyRashiRoutes,
+    ...naamLetterRoutes,
+    ...pujaDetailRoutes,
+    ...muhuratFestivalRoutes,
+    ...Array.from(LEGAL_POLICY_EDGE_PATHS)
+  ]);
+  const knowledgeAndToolRoutes = allCanonicalRoutes.filter((r) => !categorizedSet.has(r));
+
+  const addRingNeighbors = (list, target, radius) => {
+    const idx = list.indexOf(target);
+    if (idx === -1 || list.length <= 1) return;
+    const len = list.length;
+    for (let offset = 1; offset <= radius; offset++) {
+      hubChildPaths.push(list[(idx - offset + len) % len]);
+      hubChildPaths.push(list[(idx + offset) % len]);
     }
+  };
+
+  if (canonicalPath === '/rashifal') {
+    hubChildPaths.push('/saptahik-rashifal', '/masik-rashifal', ...dailyRashiRoutes);
+  } else if (canonicalPath === '/saptahik-rashifal') {
+    hubChildPaths.push('/rashifal', '/masik-rashifal', ...weeklyRashiRoutes);
+  } else if (canonicalPath === '/masik-rashifal') {
+    hubChildPaths.push('/rashifal', '/saptahik-rashifal', ...monthlyRashiRoutes);
+  } else if (canonicalPath === '/naam-rashi') {
+    hubChildPaths.push(...naamLetterRoutes);
+  } else if (canonicalPath === '/puja-services') {
+    hubChildPaths.push(...pujaDetailRoutes);
+  } else if (canonicalPath === '/muhurat' || canonicalPath === '/panchang') {
+    hubChildPaths.push(...muhuratFestivalRoutes);
   } else if (canonicalPath === '/dharm-gyan-kosh') {
-    for (const r of allCanonicalRoutes) {
-      if (
-        !r.endsWith('-rashifal') &&
-        !r.endsWith('-naam-rashi-swabhav') &&
-        !r.startsWith('/puja-') &&
-        !LEGAL_POLICY_EDGE_PATHS.has(r)
-      ) {
-        hubChildPaths.push(r);
-      }
-    }
+    hubChildPaths.push(...knowledgeAndToolRoutes, ...muhuratFestivalRoutes.slice(0, 12));
+  } else if (dailyRashiRoutes.includes(canonicalPath)) {
+    const slug = canonicalPath.replace(/^\//, '').replace(/-rashifal$/, '');
+    hubChildPaths.push(`/${slug}-saptahik-rashifal`, `/${slug}-masik-rashifal`);
+    addRingNeighbors(dailyRashiRoutes, canonicalPath, 2);
+  } else if (weeklyRashiRoutes.includes(canonicalPath)) {
+    const slug = canonicalPath.replace(/^\//, '').replace(/-saptahik-rashifal$/, '');
+    hubChildPaths.push(`/${slug}-rashifal`, `/${slug}-masik-rashifal`);
+    addRingNeighbors(weeklyRashiRoutes, canonicalPath, 2);
+  } else if (monthlyRashiRoutes.includes(canonicalPath)) {
+    const slug = canonicalPath.replace(/^\//, '').replace(/-masik-rashifal$/, '');
+    hubChildPaths.push(`/${slug}-rashifal`, `/${slug}-saptahik-rashifal`);
+    addRingNeighbors(monthlyRashiRoutes, canonicalPath, 2);
+  } else if (naamLetterRoutes.includes(canonicalPath)) {
+    addRingNeighbors(naamLetterRoutes, canonicalPath, 2);
+  } else if (pujaDetailRoutes.includes(canonicalPath)) {
+    hubChildPaths.push('/puja-services', '/rudrapur-jyotish');
+    addRingNeighbors(pujaDetailRoutes, canonicalPath, 2);
+  } else if (muhuratFestivalRoutes.includes(canonicalPath)) {
+    hubChildPaths.push('/muhurat', '/panchang');
+    addRingNeighbors(muhuratFestivalRoutes, canonicalPath, 2);
+  } else if (knowledgeAndToolRoutes.includes(canonicalPath)) {
+    hubChildPaths.push('/dharm-gyan-kosh');
+    addRingNeighbors(knowledgeAndToolRoutes, canonicalPath, 2);
+  } else if (LEGAL_POLICY_EDGE_PATHS.has(canonicalPath)) {
+    hubChildPaths.push('/about', '/contact', '/privacy', '/terms', '/disclaimer');
   }
 
   const baseRelatedLinks = [
@@ -3300,6 +3332,11 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
 function buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc, ogImageUrl, chunk) {
   const dateInfo = getEdgeIstDateInfo(canonicalPath);
   const breadcrumbName = (chunk && chunk.breadcrumb) || routeTitle.split('—')[0].trim();
+  const isContentArticle = canonicalPath !== '/' && !LEGAL_POLICY_EDGE_PATHS.has(canonicalPath) && canonicalPath !== '/mera-khata';
+  const articleHeadline = String((chunk && chunk.h1) || routeTitle)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
   const graph = [
     {
       '@type': 'WebPage',
@@ -3342,6 +3379,48 @@ function buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc
       ]
     }
   ];
+
+  if (isContentArticle) {
+    graph.push({
+      '@type': 'Article',
+      '@id': `${canonicalUrl}#article`,
+      headline: articleHeadline,
+      description: routeDesc,
+      inLanguage: 'hi-IN',
+      isAccessibleForFree: true,
+      url: canonicalUrl,
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': `${canonicalUrl}#webpage`
+      },
+      image: {
+        '@type': 'ImageObject',
+        url: ogImageUrl,
+        width: 1200,
+        height: 630
+      },
+      datePublished: dateInfo.datePublishedIso,
+      dateModified: dateInfo.dateModifiedIso,
+      author: {
+        '@type': 'Person',
+        '@id': `${SITE_ORIGIN}/#founder`,
+        name: 'Acharya Pandit Shashank Sharma',
+        url: `${SITE_ORIGIN}/about`,
+        jobTitle: 'Vedic Astrologer & Purohit'
+      },
+      publisher: {
+        '@type': 'Organization',
+        '@id': `${SITE_ORIGIN}/#organization`,
+        name: 'Pandit Ji Online',
+        logo: {
+          '@type': 'ImageObject',
+          url: `${SITE_ORIGIN}/pwa-192x192.png`,
+          width: 192,
+          height: 192
+        }
+      }
+    });
+  }
 
   const faqs = Array.isArray(chunk && chunk.faq) ? chunk.faq : [];
   if (faqs.length > 0) {

@@ -101,4 +101,3 @@ Allow: /og-svg/
 Allow: /deities/
 
 Sitemap: https://www.panditjionline.online/sitemap.xml
-Sitemap: https://www.panditjionline.online/feed.xml
