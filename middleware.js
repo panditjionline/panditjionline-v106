@@ -725,7 +725,7 @@ const ROUTE_DATA = {
     accent: '#ef4444'
   },
   '/r-naam-rashi-swabhav': {
-    title: 'R नाम की राशि क्या है? (R Naam Ki Rashi) — तुला राशि व धन योग',
+    title: 'R नाम की राशि क्या है? (R Naam Ki Rashi) — तुला राशि व फल',
     desc: 'R (र, रा, री, रू, रे, रो) नाम वालों की राशि तुला (स्वामी शुक्र) होती है। जानें R नाम का स्वभाव, सच्चा प्यार, विवाह, धन योग व ओपल रत्न — निःशुल्क जांचें ➔',
     cardTitle: 'R NAAM KI RASHI: TULA (LIBRA)',
     cardSub: 'Swami Shukra • Swabhav • Career • Marriage & Lucky Opal Ratna',
@@ -735,7 +735,7 @@ const ROUTE_DATA = {
     accent: '#ec4899'
   },
   '/m-naam-rashi-swabhav': {
-    title: 'M नाम की राशि क्या है? (M Naam Ki Rashi) — सिंह राशि व राजयोग',
+    title: 'M नाम की राशि क्या है? (M Naam Ki Rashi) — सिंह राशि व फल',
     desc: 'M (म, मा, मी, मू, मे, मो) नाम वालों की राशि सिंह (स्वामी सूर्य) होती है। जानें M नाम का शाही स्वभाव, सरकारी राजयोग, प्रेम व माणिक्य रत्न — निःशुल्क जांचें ➔',
     cardTitle: 'M NAAM KI RASHI: SINGH (LEO)',
     cardSub: 'Swami Surya • Royal Nature • Rajyoga • Career & Lucky Ruby Ratna',
@@ -955,7 +955,7 @@ const ROUTE_DATA = {
     accent: '#f59e0b'
   },
   '/mesh-saptahik-rashifal': {
-    title: 'मेष साप्ताहिक राशिफल (Mesh Saptahik Rashifal) — करियर, धन व उपाय',
+    title: 'मेष साप्ताहिक राशिफल (Mesh Weekly Rashifal) — धन व उपाय',
     desc: 'मेष राशि का साप्ताहिक वैदिक राशिफल — मंगल ग्रह गोचर, करियर उन्नति, प्रेम जीवन, शुभ रंग व सटीक साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'MESH SAPTAHIK RASHIFAL (ARIES WEEKLY)',
     cardSub: 'Swami Mangal • Weekly Career, Finance, Love & Remedies',
@@ -965,7 +965,7 @@ const ROUTE_DATA = {
     accent: '#ef4444'
   },
   '/vrishabh-saptahik-rashifal': {
-    title: 'वृषभ साप्ताहिक राशिफल (Vrishabh Saptahik Rashifal) — धन व सुख',
+    title: 'वृषभ साप्ताहिक राशिफल (Vrishabh Weekly) — धन व सुख',
     desc: 'वृषभ राशि का साप्ताहिक वैदिक राशिफल — शुक्र गोचर, आर्थिक लाभ, पारिवारिक सुख, प्रेम संबंध व साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'VRISHABH SAPTAHIK RASHIFAL (TAURUS)',
     cardSub: 'Swami Shukra • Weekly Wealth, Career, Love & Remedies',
@@ -975,7 +975,7 @@ const ROUTE_DATA = {
     accent: '#ec4899'
   },
   '/mithun-saptahik-rashifal': {
-    title: 'मिथुन साप्ताहिक राशिफल (Mithun Saptahik Rashifal) — व्यापार व लाभ',
+    title: 'मिथुन साप्ताहिक राशिफल (Mithun Weekly) — व्यापार व लाभ',
     desc: 'मिथुन राशि का साप्ताहिक वैदिक राशिफल — बुध गोचर, नौकरी-व्यापार में सफलता, प्रेम जीवन व साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'MITHUN SAPTAHIK RASHIFAL (GEMINI)',
     cardSub: 'Swami Budh • Weekly Business, Study, Love & Remedies',
@@ -995,7 +995,7 @@ const ROUTE_DATA = {
     accent: '#38bdf8'
   },
   '/simha-saptahik-rashifal': {
-    title: 'सिंह साप्ताहिक राशिफल (Simha Saptahik Rashifal) — सम्मान व राजयोग',
+    title: 'सिंह साप्ताहिक राशिफल (Simha Weekly) — सम्मान व राजयोग',
     desc: 'सिंह राशि का साप्ताहिक वैदिक राशिफल — सूर्य गोचर, पद-प्रतिष्ठा, धन वृद्धि, प्रेम व साप्ताहिक वैदिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'SIMHA SAPTAHIK RASHIFAL (LEO)',
     cardSub: 'Swami Surya • Weekly Leadership, Wealth & Remedies',
@@ -1005,7 +1005,7 @@ const ROUTE_DATA = {
     accent: '#f97316'
   },
   '/kanya-saptahik-rashifal': {
-    title: 'कन्या साप्ताहिक राशिफल (Kanya Saptahik Rashifal) — उन्नति व धन',
+    title: 'कन्या साप्ताहिक राशिफल (Kanya Weekly) — उन्नति व धन',
     desc: 'कन्या राशि का साप्ताहिक वैदिक राशिफल — बुध गोचर, नौकरी, निवेश, स्वास्थ्य व साप्ताहिक वैदिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'KANYA SAPTAHIK RASHIFAL (VIRGO)',
     cardSub: 'Swami Budh • Weekly Career, Finance & Remedies',
@@ -1015,7 +1015,7 @@ const ROUTE_DATA = {
     accent: '#10b981'
   },
   '/tula-saptahik-rashifal': {
-    title: 'तुला साप्ताहिक राशिफल (Tula Saptahik Rashifal) — प्रेम व समृद्धि',
+    title: 'तुला साप्ताहिक राशिफल (Tula Weekly) — प्रेम व समृद्धि',
     desc: 'तुला राशि का साप्ताहिक वैदिक राशिफल — शुक्र गोचर, दांपत्य सुख, व्यापार लाभ व साप्ताहिक वैदिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'TULA SAPTAHIK RASHIFAL (LIBRA)',
     cardSub: 'Swami Shukra • Weekly Partnership, Wealth & Remedies',
@@ -1025,7 +1025,7 @@ const ROUTE_DATA = {
     accent: '#a855f7'
   },
   '/vrishchik-saptahik-rashifal': {
-    title: 'वृश्चिक साप्ताहिक राशिफल (Vrishchik Saptahik Rashifal) — साहस व लाभ',
+    title: 'वृश्चिक साप्ताहिक राशिफल (Vrishchik Weekly) — साहस व लाभ',
     desc: 'वृश्चिक राशि का साप्ताहिक वैदिक राशिफल — मंगल गोचर, गुप्त धन लाभ, करियर व साप्ताहिक वैदिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'VRISHCHIK SAPTAHIK RASHIFAL (SCORPIO)',
     cardSub: 'Swami Mangal • Weekly Transformation, Career & Upay',
@@ -1035,7 +1035,7 @@ const ROUTE_DATA = {
     accent: '#dc2626'
   },
   '/dhanu-saptahik-rashifal': {
-    title: 'धनु साप्ताहिक राशिफल (Dhanu Saptahik Rashifal) — भाग्य व सफलता',
+    title: 'धनु साप्ताहिक राशिफल (Dhanu Weekly) — भाग्य व सफलता',
     desc: 'धनु राशि का साप्ताहिक वैदिक राशिफल — गुरु बृहस्पति गोचर, भाग्य वृद्धि, शिक्षा, धन व साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'DHANU SAPTAHIK RASHIFAL (SAGITTARIUS)',
     cardSub: 'Swami Guru • Weekly Fortune, Education & Remedies',
@@ -1045,7 +1045,7 @@ const ROUTE_DATA = {
     accent: '#eab308'
   },
   '/makar-saptahik-rashifal': {
-    title: 'मकर साप्ताहिक राशिफल (Makar Saptahik Rashifal) — कर्म व प्रगति',
+    title: 'मकर साप्ताहिक राशिफल (Makar Weekly) — कर्म व प्रगति',
     desc: 'मकर राशि का साप्ताहिक वैदिक राशिफल — शनि गोचर, करियर स्थिरता, संपत्ति योग व साप्ताहिक शनि उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'MAKAR SAPTAHIK RASHIFAL (CAPRICORN)',
     cardSub: 'Swami Shani • Weekly Career, Finance & Shani Upay',
@@ -1055,7 +1055,7 @@ const ROUTE_DATA = {
     accent: '#6366f1'
   },
   '/kumbh-saptahik-rashifal': {
-    title: 'कुम्भ साप्ताहिक राशिफल (Kumbh Saptahik Rashifal) — लाभ व शांति',
+    title: 'कुम्भ साप्ताहिक राशिफल (Kumbh Weekly) — लाभ व शांति',
     desc: 'कुम्भ राशि का साप्ताहिक वैदिक राशिफल — शनि गोचर, आय वृद्धि, साढ़ेसाती प्रभाव व साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'KUMBH SAPTAHIK RASHIFAL (AQUARIUS)',
     cardSub: 'Swami Shani • Weekly Income, Sadesati & Remedies',
@@ -1065,7 +1065,7 @@ const ROUTE_DATA = {
     accent: '#818cf8'
   },
   '/meen-saptahik-rashifal': {
-    title: 'मीन साप्ताहिक राशिफल (Meen Saptahik Rashifal) — ज्ञान व समृद्धि',
+    title: 'मीन साप्ताहिक राशिफल (Meen Weekly) — ज्ञान व समृद्धि',
     desc: 'मीन राशि का साप्ताहिक वैदिक राशिफल — गुरु बृहस्पति व शनि गोचर, करियर, विदेश योग व साप्ताहिक उपाय — अभी निःशुल्क पढ़ें ➔',
     cardTitle: 'MEEN SAPTAHIK RASHIFAL (PISCES)',
     cardSub: 'Swami Guru • Weekly Gochar, Spirituality & Remedies',
@@ -1095,7 +1095,7 @@ const ROUTE_DATA = {
     accent: '#ef4444'
   },
   '/vrishabh-masik-rashifal': {
-    title: 'वृषभ मासिक राशिफल (Vrishabh Masik Rashifal) — धन, प्रेम व उपाय',
+    title: 'वृषभ मासिक राशिफल (Vrishabh Masik) — धन, प्रेम व उपाय',
     desc: 'वृषभ राशि का मासिक वैदिक राशिफल — शुक्र गोचर, संपत्ति व आर्थिक उन्नति, परिवार, स्वास्थ्य व मासिक उपाय — अभी पढ़ें ➔',
     cardTitle: 'VRISHABH MASIK RASHIFAL (TAURUS)',
     cardSub: 'Swami Shukra • Monthly Wealth, Love & Remedies',
@@ -1125,7 +1125,7 @@ const ROUTE_DATA = {
     accent: '#38bdf8'
   },
   '/simha-masik-rashifal': {
-    title: 'सिंह मासिक राशिफल (Simha Masik Rashifal) — प्रतिष्ठा व राजयोग',
+    title: 'सिंह मासिक राशिफल (Simha Masik) — प्रतिष्ठा व राजयोग',
     desc: 'सिंह राशि का मासिक वैदिक राशिफल — सूर्य गोचर, सरकारी/करियर उन्नति, धन वृद्धि, प्रेम व मासिक उपाय — अभी पढ़ें ➔',
     cardTitle: 'SIMHA MASIK RASHIFAL (LEO)',
     cardSub: 'Swami Surya • Monthly Leadership, Wealth & Remedies',
@@ -1135,7 +1135,7 @@ const ROUTE_DATA = {
     accent: '#f97316'
   },
   '/kanya-masik-rashifal': {
-    title: 'कन्या मासिक राशिफल (Kanya Masik Rashifal) — उन्नति, धन व उपाय',
+    title: 'कन्या मासिक राशिफल (Kanya Masik) — उन्नति, धन व उपाय',
     desc: 'कन्या राशि का मासिक वैदिक राशिफल — बुध गोचर, कार्यक्षेत्र में सफलता, निवेश लाभ, स्वास्थ्य व मासिक उपाय — अभी पढ़ें ➔',
     cardTitle: 'KANYA MASIK RASHIFAL (VIRGO)',
     cardSub: 'Swami Budh • Monthly Career, Finance & Remedies',
@@ -1155,7 +1155,7 @@ const ROUTE_DATA = {
     accent: '#a855f7'
   },
   '/vrishchik-masik-rashifal': {
-    title: 'वृश्चिक मासिक राशिफल (Vrishchik Masik Rashifal) — साहस व सफलता',
+    title: 'वृश्चिक मासिक राशिफल (Vrishchik Masik) — साहस व सफलता',
     desc: 'वृश्चिक राशि का मासिक वैदिक राशिफल — मंगल गोचर, धन लाभ, करियर में बड़ा बदलाव व मासिक वैदिक उपाय — अभी पढ़ें ➔',
     cardTitle: 'VRISHCHIK MASIK RASHIFAL (SCORPIO)',
     cardSub: 'Swami Mangal • Monthly Career, Wealth & Remedies',
@@ -1175,7 +1175,7 @@ const ROUTE_DATA = {
     accent: '#eab308'
   },
   '/makar-masik-rashifal': {
-    title: 'मकर मासिक राशिफल (Makar Masik Rashifal) — कर्म, संपत्ति व उपाय',
+    title: 'मकर मासिक राशिफल (Makar Masik) — कर्म, संपत्ति व उपाय',
     desc: 'मकर राशि का मासिक वैदिक राशिफल — शनि गोचर, करियर उन्नति, भूमि-भवन योग व मासिक शनि शांति उपाय — अभी पढ़ें ➔',
     cardTitle: 'MAKAR MASIK RASHIFAL (CAPRICORN)',
     cardSub: 'Swami Shani • Monthly Career, Property & Remedies',
@@ -1185,7 +1185,7 @@ const ROUTE_DATA = {
     accent: '#6366f1'
   },
   '/kumbh-masik-rashifal': {
-    title: 'कुम्भ मासिक राशिफल (Kumbh Masik Rashifal) — आय, साढ़ेसाती व उपाय',
+    title: 'कुम्भ मासिक राशिफल (Kumbh Masik) — आय, साढ़ेसाती व उपाय',
     desc: 'कुम्भ राशि का मासिक वैदिक राशिफल — शनि गोचर, आर्थिक लाभ, साढ़ेसाती प्रभाव व मासिक वैदिक उपाय — अभी पढ़ें ➔',
     cardTitle: 'KUMBH MASIK RASHIFAL (AQUARIUS)',
     cardSub: 'Swami Shani • Monthly Income, Sadesati & Remedies',
@@ -1215,7 +1215,7 @@ const ROUTE_DATA = {
     accent: '#f59e0b'
   },
   '/naam-se-kundali-milan': {
-    title: 'नाम से कुंडली मिलान (Naam Se 36 Gun Milan) — विवाह मिलान फ्री',
+    title: 'नाम से कुंडली मिलान (Naam Se 36 Gun Milan) — विवाह मिलान',
     desc: 'जन्म समय न होने पर वर और कन्या के प्रचलित नाम से तुरंत करें अष्टकूट 36 गुण कुंडली मिलान व नाड़ी-भकूट दोष परिहार — निःशुल्क जांचें ➔',
     cardTitle: 'NAAM SE 36 GUN KUNDALI MILAN',
     cardSub: 'No Birth Time Needed • Var-Kanya Name Ashtakoot Matching',
@@ -1355,7 +1355,7 @@ const ROUTE_DATA = {
     accent: '#ef4444'
   },
   '/v-naam-rashi-swabhav': {
-    title: 'V नाम की राशि क्या है? (V Naam Ki Rashi) — वृषभ राशि व धन योग',
+    title: 'V नाम की राशि क्या है? (V Naam Ki Rashi) — वृषभ राशि व फल',
     desc: 'V (व, वा, वी, वू, वे, वो) नाम वालों की राशि वृषभ (स्वामी शुक्र) होती है। जानें V नाम का आकर्षक स्वभाव, प्रेम, धन राजयोग व ओपल रत्न — निःशुल्क जांचें ➔',
     cardTitle: 'V NAAM KI RASHI: VRISHABH (TAURUS)',
     cardSub: 'Swami Shukra • Wealth & Luxury • Career, Marriage & Opal Ratna',
@@ -1425,7 +1425,7 @@ const ROUTE_DATA = {
     accent: '#f43f5e'
   },
   '/y-naam-rashi-swabhav': {
-    title: 'Y नाम की राशि क्या है? (Y Naam Ki Rashi) — वृश्चिक व धनु राशि',
+    title: 'Y नाम की राशि क्या है? (Y Naam Ki Rashi) — वृश्चिक व धनु',
     desc: 'Y नाम वालों की राशि या/यी/यू से वृश्चिक (मंगल) तथा ये/यो से धनु (गुरु) होती है। जानें Y नाम का स्वभाव, प्रेम, करियर व लकी रत्न — निःशुल्क जांचें ➔',
     cardTitle: 'Y NAAM KI RASHI: VRISHCHIK & DHANU',
     cardSub: 'Swami Mangal & Guru •Focused Nature • Career, Marriage & Ratna',
@@ -3192,9 +3192,38 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
         .join('')
     : `<section style="margin-top:16px;padding:16px;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.28);"><p style="margin:0;color:#e2e8f0;font-size:14px;line-height:1.7;">${escapeEdgeHtml(subtitleText)}</p></section>`;
 
+  const directAnswerHtml =
+    chunk && typeof chunk.directAnswer === 'string' && chunk.directAnswer.trim()
+      ? `<div style="margin:12px 0 14px;padding:14px 16px;border-radius:14px;background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.5);color:#fef3c7;font-size:14px;line-height:1.7;"><strong style="color:#fde047;">त्वरित शास्त्रीय उत्तर:</strong> ${escapeEdgeHtml(chunk.directAnswer.replace(/^सीधा उत्तर:\s*/i, ''))}</div>`
+      : '';
+
+  const quickTableHtml =
+    chunk &&
+    chunk.quickTable &&
+    Array.isArray(chunk.quickTable.headers) &&
+    Array.isArray(chunk.quickTable.rows) &&
+    chunk.quickTable.rows.length > 0
+      ? `<section style="margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,0.78);border:1px solid rgba(251,191,36,0.34);overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13.5px;color:#e2e8f0;"><caption style="text-align:left;font-weight:800;font-size:15.5px;color:#fde047;margin-bottom:10px;">${escapeEdgeHtml(chunk.quickTable.caption || 'त्वरित तुलना सारणी')}</caption><thead><tr>${chunk.quickTable.headers
+          .map(
+            (h) =>
+              `<th scope="col" style="text-align:left;padding:8px 10px;border-bottom:1px solid rgba(251,191,36,0.38);color:#fde68a;background:rgba(245,158,11,0.14);font-weight:700;">${escapeEdgeHtml(h)}</th>`
+          )
+          .join('')}</tr></thead><tbody>${chunk.quickTable.rows
+          .map(
+            (row) =>
+              `<tr>${row
+                .map(
+                  (cell, idx) =>
+                    `<td style="padding:8px 10px;border-bottom:1px solid rgba(148,163,184,0.18);${idx === 0 ? 'font-weight:700;color:#fef3c7;' : 'color:#e2e8f0;'}">${escapeEdgeHtml(cell)}</td>`
+                )
+                .join('')}</tr>`
+          )
+          .join('')}</tbody></table></section>`
+      : '';
+
   const faqHtml = faqs.length
     ? `<section style="margin-top:18px;padding:16px;border-radius:14px;background:rgba(15,23,42,0.72);border:1px solid rgba(251,191,36,0.28);"><h2 style="margin:0 0 10px;font-size:16px;font-weight:800;color:#fde047;">अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>${faqs
-        .slice(0, 6)
+        .slice(0, 8)
         .map(
           (item) =>
             `<details open style="margin-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.16);padding-bottom:8px;"><summary style="font-weight:700;color:#fef3c7;font-size:14px;cursor:pointer;">${escapeEdgeHtml(item.q)}</summary><p style="margin:6px 0 0;color:#cbd5e1;font-size:13.5px;line-height:1.65;">${escapeEdgeHtml(item.a)}</p></details>`
@@ -3326,7 +3355,7 @@ function buildEdgeSubpageArticleHtml(canonicalPath, routeTitle, routeDesc, chunk
     )
     .join('');
 
-  return `<article id="pj-route-static-article" data-route="${escapeEdgeHtml(canonicalPath)}" style="max-width:960px;margin:0 auto;padding:20px 16px;border-radius:20px;background:rgba(11,15,25,0.88);border:1px solid rgba(251,191,36,0.38);color:#fff8e7;"><nav aria-label="Breadcrumb" style="font-size:12px;color:#fcd34d;margin-bottom:10px;"><a href="/" style="color:#fde68a;text-decoration:none;">मुख्य पृष्ठ</a> <span aria-hidden="true">›</span> <span>${escapeEdgeHtml(breadcrumbText)}</span></nav><div style="display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:11px;font-weight:700;margin-bottom:10px;">${escapeEdgeHtml(badgeText)}</div><h1 style="margin:0 0 8px;font-size:24px;font-weight:900;line-height:1.35;color:#fef08a;">${escapeEdgeHtml(h1Text)}</h1><p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#fde68a;">${escapeEdgeHtml(subtitleText)}</p>${sectionsHtml}${faqHtml}<nav aria-label="संबंधित वैदिक पृष्ठ" style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(251,191,36,0.22);">${relatedLinks}</nav></article>`;
+  return `<article id="pj-route-static-article" data-route="${escapeEdgeHtml(canonicalPath)}" style="max-width:960px;margin:0 auto;padding:20px 16px;border-radius:20px;background:rgba(11,15,25,0.88);border:1px solid rgba(251,191,36,0.38);color:#fff8e7;"><nav aria-label="Breadcrumb" style="font-size:12px;color:#fcd34d;margin-bottom:10px;"><a href="/" style="color:#fde68a;text-decoration:none;">मुख्य पृष्ठ</a> <span aria-hidden="true">›</span> <span>${escapeEdgeHtml(breadcrumbText)}</span></nav><div style="display:inline-block;padding:3px 10px;border-radius:9999px;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:11px;font-weight:700;margin-bottom:10px;">${escapeEdgeHtml(badgeText)}</div><h1 style="margin:0 0 8px;font-size:24px;font-weight:900;line-height:1.35;color:#fef08a;">${escapeEdgeHtml(h1Text)}</h1><p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#fde68a;">${escapeEdgeHtml(subtitleText)}</p>${directAnswerHtml}${quickTableHtml}${sectionsHtml}${faqHtml}<nav aria-label="संबंधित वैदिक पृष्ठ" style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(251,191,36,0.22);">${relatedLinks}</nav></article>`;
 }
 
 function buildEdgeRouteJsonLd(canonicalPath, canonicalUrl, routeTitle, routeDesc, ogImageUrl, chunk) {
