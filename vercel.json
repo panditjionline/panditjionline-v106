@@ -51,27 +51,11 @@
       ]
     },
     {
-      "source": "/(app-engine\\.txt|app-engine\\.html)",
-      "headers": [
-        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-      ]
-    },
-    {
       "source": "/admin-download-manifest\\.json",
       "headers": [
         { "key": "Content-Type", "value": "application/json; charset=utf-8" },
         { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" },
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
-      ]
-    },
-    {
-      "source": "/shell-runtime\\.js",
-      "headers": [
-        { "key": "Content-Type", "value": "application/javascript; charset=utf-8" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
@@ -153,7 +137,7 @@
       ]
     },
     {
-      "source": "/((?!api/|assets/|seo-chunks/|deities/|og-card/|og-svg/|\\.well-known/|ai-catalog\\.json|seo-data\\.json|admin-download-manifest\\.json|llms\\.txt|ads\\.txt|sitemap\\.xml|feed\\.xml|rss\\.xml|robots\\.txt|manifest\\.json|sw\\.js|middleware\\.js|shell-runtime\\.js|admin-control\\.js|app-engine|googlea0e64484b80e13d1\\.html|favicon|pwa-|apple-touch-icon|app-icon|.*\\.(?:ico|png|jpg|jpeg|svg|webp|woff2|js|css|json|txt|xml|webmanifest|map)).*)",
+      "source": "/((?!api/|assets/|seo-chunks/|deities/|og-card/|og-svg/|\\.well-known/|download-center|mera-khata|ai-catalog\\.json|seo-data\\.json|admin-download-manifest\\.json|llms\\.txt|ads\\.txt|sitemap\\.xml|feed\\.xml|rss\\.xml|robots\\.txt|manifest\\.json|sw\\.js|middleware\\.js|shell-runtime\\.js|admin-control\\.js|app-engine|googlea0e64484b80e13d1\\.html|favicon|pwa-|apple-touch-icon|app-icon|.*\\.(?:ico|png|jpg|jpeg|svg|webp|woff2|js|css|json|txt|xml|webmanifest|map)).*)",
       "headers": [
         { "key": "Content-Type", "value": "text/html; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" },
@@ -208,7 +192,39 @@
     { "source": "/vastu-shastra", "destination": "/vastu-shastra-tips", "permanent": true },
     { "source": "/vastu", "destination": "/vastu-shastra-tips", "permanent": true },
     { "source": "/swapna-shakun", "destination": "/swapna-phal-shakun-shastra", "permanent": true },
-    { "source": "/tirth-darshan", "destination": "/char-dham-tirth-darshan", "permanent": true }
+    { "source": "/tirth-darshan", "destination": "/char-dham-tirth-darshan", "permanent": true },
+    { "source": "/aaj-ka-panchang", "destination": "/panchang", "permanent": true },
+    { "source": "/dainik-rashifal", "destination": "/rashifal", "permanent": true },
+    { "source": "/shubh-muhurat", "destination": "/muhurat", "permanent": true },
+    { "source": "/kundali", "destination": "/janam-kundali", "permanent": true },
+    { "source": "/milan", "destination": "/kundali-milan", "permanent": true },
+    { "source": "/mandir", "destination": "/digital-mandir", "permanent": true },
+    { "source": "/ram-shalaka", "destination": "/ram-shalaka-prashnavali", "permanent": true },
+    { "source": "/jaap", "destination": "/mantra-jaap", "permanent": true },
+    { "source": "/shani-sadesati", "destination": "/shani-sadesati-calculator", "permanent": true },
+    { "source": "/s-naam-rashi", "destination": "/s-naam-rashi-swabhav", "permanent": true },
+    { "source": "/puja/griha-pravesh", "destination": "/puja-griha-pravesh", "permanent": true },
+    { "source": "/puja/satyanarayan-katha", "destination": "/puja-satyanarayan-katha", "permanent": true },
+    { "source": "/puja/rudrabhishek", "destination": "/puja-rudrabhishek", "permanent": true },
+    { "source": "/puja/mahamrityunjaya-jap", "destination": "/puja-mahamrityunjaya-jap", "permanent": true },
+    { "source": "/puja/navgrah-shanti", "destination": "/puja-navgrah-shanti", "permanent": true },
+    { "source": "/puja/kundali-paramarsh", "destination": "/puja-kundali-paramarsh", "permanent": true },
+    { "source": "/puja/kundali-milan", "destination": "/kundali-milan", "permanent": true },
+    { "source": "/puja-kundali-milan", "destination": "/kundali-milan", "permanent": true },
+    { "source": "/ratna-rudraksha", "destination": "/ratna-rudraksha-guide", "permanent": true },
+    { "source": "/baby-names", "destination": "/vedic-baby-names", "permanent": true },
+    { "source": "/vrat-katha", "destination": "/vrat-katha-paran-vidhi", "permanent": true },
+    { "source": "/swapna-phal", "destination": "/swapna-phal-shakun-shastra", "permanent": true },
+    { "source": "/teerth", "destination": "/char-dham-tirth-darshan", "permanent": true },
+    { "source": "/puja-samagri", "destination": "/puja-samagri-list", "permanent": true },
+    { "source": "/aarti-chalisa", "destination": "/aarti-chalisa-sangrah", "permanent": true },
+    { "source": "/aarti-chalisa/", "destination": "/aarti-chalisa-sangrah", "permanent": true },
+    { "source": "/swarodaya", "destination": "/swarodaya-vigyan", "permanent": true },
+    { "source": "/gita-niti", "destination": "/geeta-chanakya-niti", "permanent": true },
+    { "source": "/about-us", "destination": "/about", "permanent": true },
+    { "source": "/privacy-policy", "destination": "/privacy", "permanent": true },
+    { "source": "/terms-and-conditions", "destination": "/terms", "permanent": true },
+    { "source": "/contact-us", "destination": "/contact", "permanent": true }
   ],
   "rewrites": [
     {

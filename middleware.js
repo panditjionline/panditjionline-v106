@@ -76,14 +76,65 @@ const GARBAGE_GONE_PATHS = new Set([
   '/6',
   '/7',
   '/fit]',
+  '/fitv',
   '/last',
   '/&',
+  '/@',
+  '/$',
   '/predictor',
+  '/flatedecode',
+  '/tounicode',
+  '/acroform',
+  '/ascii85encode',
+  '/ascii85decode',
+  '/fontbbox',
+  '/fontfile2',
+  '/cidsysteminfo',
+  '/stemv',
+  '/sig',
+  '/form',
+  '/openaction',
+  '/userunit',
+  '/bitspercomponent',
+  '/encrypt',
+  '/metadata',
+  '/resources',
+  '/contents',
+  '/count',
+  '/pages',
+  '/root',
+  '/size',
+  '/image',
+  '/descent',
+  '/italicangle',
+  '/prev',
+  '/next',
+  '/names',
+  '/annot',
+  '/ca',
+  '/ch',
+  '/p',
+  '/i',
+  '/w',
+  '/r',
+  '/v',
+  '/a/b',
   '/404',
   '/404.html',
   '/assets',
-  '/assets/'
+  '/assets/',
+  '/src',
+  '/app',
+  '/node_modules',
+  '/public',
+  '/api',
+  '/download-center',
+  '/app-engine.txt',
+  '/app-engine.html',
+  '/shell-runtime.js'
 ]);
+
+const GARBAGE_GONE_PREFIX_RE = /^\/(?:app\/|src\/|node_modules\/|public\/|download-center(?:\/|$)|app-engine\.(?:txt|html)$|shell-runtime\.js$)/i;
 
 const SYSTEM_NOINDEX_PATH_RE = /^\/(?:api\/|seo-data\.json|seo-chunks\/|admin-download-manifest\.json|app-engine\.(?:txt|html)|ai-catalog\.json|llms\.txt|\.well-known\/|404\.html|download-center(?:\/|$)|mera-khata(?:\/|$)|indexnow\.txt)/i;
 
@@ -136,15 +187,17 @@ Allow: /og-card/
 Allow: /og-svg/
 Allow: /deities/
 Allow: /assets/
-Allow: /seo-data.json
-Allow: /seo-chunks/
 Allow: /ai-catalog.json
 Allow: /llms.txt
 Allow: /.well-known/
-Allow: /app-engine.txt
-Allow: /app-engine.html
-Allow: /shell-runtime.js
 Allow: /googlea0e64484b80e13d1.html
+Disallow: /assets/pdf-vendor-
+Disallow: /seo-data.json
+Disallow: /seo-chunks/
+Disallow: /admin-download-manifest.json
+Disallow: /app-engine.txt
+Disallow: /app-engine.html
+Disallow: /shell-runtime.js
 Disallow: /api/
 Disallow: /src/
 Disallow: /app/
@@ -164,15 +217,17 @@ Allow: /og-card/
 Allow: /og-svg/
 Allow: /deities/
 Allow: /assets/
-Allow: /seo-data.json
-Allow: /seo-chunks/
 Allow: /ai-catalog.json
 Allow: /llms.txt
 Allow: /.well-known/
-Allow: /app-engine.txt
-Allow: /app-engine.html
-Allow: /shell-runtime.js
 Allow: /googlea0e64484b80e13d1.html
+Disallow: /assets/pdf-vendor-
+Disallow: /seo-data.json
+Disallow: /seo-chunks/
+Disallow: /admin-download-manifest.json
+Disallow: /app-engine.txt
+Disallow: /app-engine.html
+Disallow: /shell-runtime.js
 Disallow: /api/
 Disallow: /src/
 Disallow: /app/
@@ -3643,14 +3698,16 @@ async function middleware(request) {
   const ua = request.headers?.get?.('user-agent') || '';
   const isProd = isProductionHost(url.hostname);
 
-  // 0a. Single-hop 301 canonicalization: non-www or plain http -> https://www.panditjionline.online
+  // 0a. Single-hop 301 canonicalization: non-www or plain http (+ trailing slash + alias) -> https://www.panditjionline.online
   const hostLower = String(url.hostname || '').toLowerCase();
   if (
     hostLower === 'panditjionline.online' ||
     (hostLower === 'www.panditjionline.online' && url.protocol === 'http:')
   ) {
-    const cleanTargetPath = pathname.length > 1 && pathname.endsWith('/') ? pathname.replace(/\/+$/, '') : pathname;
-    return safeEdgeRedirect(`${SITE_ORIGIN}${cleanTargetPath}${url.search}`, 301);
+    const cleanHostPath = pathname.length > 1 && pathname.endsWith('/') ? pathname.replace(/\/+$/, '') : pathname;
+    const lowerHostPath = cleanHostPath.toLowerCase() || '/';
+    const finalTargetPath = ROUTE_ALIASES[lowerHostPath] || ALIAS_CANONICAL_MAP[lowerHostPath] || cleanHostPath;
+    return safeEdgeRedirect(`${SITE_ORIGIN}${finalTargetPath}${url.search}`, 301);
   }
 
   // 0. Dynamic /robots.txt fallback (never attach noindex to robots.txt)
@@ -4455,17 +4512,25 @@ ${itemsXml}
     }
   }
 
-  // 7. 410 Gone for Broken/Garbage/Symbol URLs, 308 Trailing Slash Consolidation & 301 Redirects for Legacy Slugs
-  if (pathname.includes('//') || /[&$%^*{}[\]|\\<>~`]/.test(pathname)) {
+  // 7. 410 Gone for Broken/Garbage/PDF-Token/Admin-Leak URLs, Single-Hop 301 Alias & Legacy Slugs, 308 Trailing Slash
+  if (pathname.includes('//') || /[&$%^*{}[\]|\\<>~`@]/.test(pathname)) {
     return sendEdge410Gone(pathname);
   }
   const normalizedPath = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const rawLowerPath = pathname.toLowerCase();
-  if (GARBAGE_GONE_PATHS.has(normalizedPath) || GARBAGE_GONE_PATHS.has(rawLowerPath)) {
+  if (
+    GARBAGE_GONE_PATHS.has(normalizedPath) ||
+    GARBAGE_GONE_PATHS.has(rawLowerPath) ||
+    GARBAGE_GONE_PREFIX_RE.test(rawLowerPath)
+  ) {
     return sendEdge410Gone(pathname);
   }
   if (ROUTE_ALIASES[normalizedPath]) {
     return safeEdgeRedirect(`${SITE_ORIGIN}${ROUTE_ALIASES[normalizedPath]}`, 301);
+  }
+  // Single-hop 301 consolidation for all 29 alias URLs (handles /alias, /alias/, /Alias cleanly in 1 hop)
+  if (ALIAS_CANONICAL_MAP[normalizedPath]) {
+    return safeEdgeRedirect(`${SITE_ORIGIN}${ALIAS_CANONICAL_MAP[normalizedPath]}${url.search}`, 301);
   }
   if (url.searchParams.has('tab') || url.searchParams.has('category')) {
     const qInfo = resolveRouteInfo('/', url.searchParams);
@@ -4487,7 +4552,6 @@ ${itemsXml}
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/.well-known/') ||
-    pathname === '/download-center' ||
     /\.(ico|png|jpg|jpeg|svg|webp|woff2|js|css|json|txt|xml|html|map)$/i.test(pathname);
 
   if (pathname.length > 1 && pathname.endsWith('/') && !isAssetOrSystemPath) {
@@ -4496,14 +4560,8 @@ ${itemsXml}
   }
 
   // Enforce lowercase canonical path via 308 (e.g. /Panchang -> /panchang)
-  if (!isAssetOrSystemPath && pathname !== normalizedPath && (ROUTE_DATA[normalizedPath] || ALIAS_CANONICAL_MAP[normalizedPath])) {
-    const targetLower = ALIAS_CANONICAL_MAP[normalizedPath] || normalizedPath;
-    return safeEdgeRedirect(`${SITE_ORIGIN}${targetLower}${url.search}`, 308);
-  }
-
-  // Consolidate Alias URLs (e.g. /shubh-muhurat -> /muhurat, /about-us -> /about) via 301 Permanent Redirect
-  if (ALIAS_CANONICAL_MAP[normalizedPath]) {
-    return safeEdgeRedirect(`${SITE_ORIGIN}${ALIAS_CANONICAL_MAP[normalizedPath]}${url.search}`, 301);
+  if (!isAssetOrSystemPath && pathname !== normalizedPath && ROUTE_DATA[normalizedPath]) {
+    return safeEdgeRedirect(`${SITE_ORIGIN}${normalizedPath}${url.search}`, 308);
   }
 
   // 8. Canonical Edge HTML Injection for all 136 Primary Subpages (No 166 static folders required on GitHub!)
@@ -4546,7 +4604,7 @@ ${itemsXml}
 
 export const config = {
   matcher: [
-    '/((?!robots\\.txt|sitemap\\.xml|feed\\.xml|rss\\.xml|ads\\.txt|app-ads\\.txt|googlea0e64484b80e13d1\\.html|sw\\.js|manifest\\.json|admin-download-manifest\\.json|app-engine\\.txt|app-engine\\.html|admin-control\\.js|shell-runtime\\.js|seo-data\\.json|seo-chunks/|ai-catalog\\.json|llms\\.txt|indexnow\\.txt|favicon|pwa-|apple-touch-icon|app-icon|pandit-photo\\.jpg|pandit-shashank-sharma\\.jpg|FB_IMG_|\\.well-known/|assets/|deities/).*)'
+    '/((?!robots\\.txt|sitemap\\.xml|feed\\.xml|rss\\.xml|ads\\.txt|app-ads\\.txt|googlea0e64484b80e13d1\\.html|sw\\.js|manifest\\.json|admin-download-manifest\\.json|admin-control\\.js|seo-data\\.json|seo-chunks/|ai-catalog\\.json|llms\\.txt|indexnow\\.txt|favicon|pwa-|apple-touch-icon|app-icon|pandit-photo\\.jpg|pandit-shashank-sharma\\.jpg|FB_IMG_|\\.well-known/|assets/|deities/).*)'
   ]
 };
 
