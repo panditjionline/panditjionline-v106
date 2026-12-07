@@ -3679,6 +3679,462 @@ async function renderCanonicalSubpageAtEdge(url, normalizedPath, isProd) {
   }
 }
 
+// ============================================================================
+// EDGE 12-KEY ENCRYPTED GEMINI STORE & SERVER-SIDE JYOTISH CHAT ENGINE (v125)
+// Zero client key exposure • AES-256-GCM GitHub sync + Vercel Env fallback
+// ============================================================================
+const EDGE_MAX_GEMINI_KEYS = 12;
+const EDGE_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+const EDGE_KEYS_TTL_MS = 30000;
+const __pjEdgeKeysMem = {
+  keys: [],
+  updatedAt: '',
+  updatedAtMs: 0,
+  lastHydratedAt: 0,
+  source: 'memory'
+};
+const __pjEdgeKeyCooldowns = new Map();
+const __pjEdgeRetiredModels = new Set();
+
+function edgeCleanPhone10(raw) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+function edgeGetEnv(name) {
+  return (typeof process !== 'undefined' && process && process.env && typeof process.env[name] === 'string')
+    ? process.env[name].trim()
+    : '';
+}
+
+function edgeMaskApiKey(key) {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 10) return '••••••••';
+  return `${clean.slice(0, 6)}••••••••${clean.slice(-4)}`;
+}
+
+function edgeSanitizeKeyList(rawKeys) {
+  if (!rawKeys) return [];
+  const list = Array.isArray(rawKeys)
+    ? rawKeys
+    : typeof rawKeys === 'string'
+      ? rawKeys.split(/[\n,;]+/)
+      : [rawKeys];
+  const cleaned = [];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (
+      trimmed.length >= 20 &&
+      trimmed.length <= 120 &&
+      trimmed !== 'AIzaSyCZjuCczrSRBsEOeNa2tg5iUxadNTUUHAc' &&
+      !trimmed.includes('YOUR_GEMINI_API_KEY') &&
+      !trimmed.includes('YOUR_') &&
+      !trimmed.includes('•') &&
+      !trimmed.includes('*') &&
+      !trimmed.includes('...') &&
+      /^[\x21-\x7E]+$/.test(trimmed) &&
+      !cleaned.includes(trimmed)
+    ) {
+      cleaned.push(trimmed);
+      if (cleaned.length >= EDGE_MAX_GEMINI_KEYS) break;
+    }
+  }
+  return cleaned;
+}
+
+function edgeReadEnvGeminiKeys() {
+  const candidates = [];
+  const poolStr = edgeGetEnv('GEMINI_API_KEYS_POOL');
+  if (poolStr) candidates.push(...poolStr.split(/[\n,;]+/));
+  const primary = edgeGetEnv('GEMINI_API_KEY');
+  if (primary) candidates.push(primary);
+  for (let i = 1; i <= EDGE_MAX_GEMINI_KEYS; i++) {
+    const val = edgeGetEnv(`GEMINI_API_KEY_${i}`);
+    if (val) candidates.push(val);
+  }
+  for (const alt of ['API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY']) {
+    const val = edgeGetEnv(alt);
+    if (val) candidates.push(val);
+  }
+  return edgeSanitizeKeyList(candidates);
+}
+
+function edgeGetGitHubKeysConfig() {
+  const token = edgeGetEnv('GITHUB_KEYS_TOKEN') || edgeGetEnv('GITHUB_FESTIVE_TOKEN') || edgeGetEnv('GITHUB_TOKEN');
+  const repo = edgeGetEnv('GITHUB_KEYS_REPO') || edgeGetEnv('GITHUB_FESTIVE_REPO') || edgeGetEnv('GITHUB_REPO');
+  const branch = edgeGetEnv('GITHUB_KEYS_BRANCH') || edgeGetEnv('GITHUB_FESTIVE_BRANCH') || 'main';
+  const filePath = edgeGetEnv('GITHUB_KEYS_PATH') || 'data/admin-gemini-keys.enc.json';
+  const secretMaterial =
+    edgeGetEnv('ADMIN_KEY_STORE_SECRET') ||
+    edgeGetEnv('SESSION_SECRET') ||
+    token;
+  return {
+    token,
+    repo,
+    branch,
+    filePath,
+    secretMaterial,
+    enabled: Boolean(token && repo && repo.includes('/'))
+  };
+}
+
+function edgeBytesToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function edgeBase64ToBytes(b64) {
+  const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function edgeDeriveAesKey(secretMaterial) {
+  if (!secretMaterial || typeof crypto === 'undefined' || !crypto.subtle) return null;
+  const raw = new TextEncoder().encode(`panditjionline:gemini-keys:v1:${secretMaterial}`);
+  const hashBuf = await crypto.subtle.digest('SHA-256', raw);
+  return crypto.subtle.importKey('raw', hashBuf, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function edgeEncryptKeysEnvelope(keys, updatedAt, updatedAtMs, secretMaterial) {
+  const aesKey = await edgeDeriveAesKey(secretMaterial);
+  if (!aesKey) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode(JSON.stringify({ keys, updatedAt, updatedAtMs }));
+  const encryptedBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, aesKey, plaintext);
+  const fullBytes = new Uint8Array(encryptedBuf);
+  const ctBytes = fullBytes.slice(0, fullBytes.length - 16);
+  const tagBytes = fullBytes.slice(fullBytes.length - 16);
+  return {
+    v: 1,
+    alg: 'aes-256-gcm',
+    iv: edgeBytesToBase64(iv),
+    tag: edgeBytesToBase64(tagBytes),
+    ct: edgeBytesToBase64(ctBytes),
+    keyCount: keys.length,
+    updatedAt,
+    updatedAtMs
+  };
+}
+
+async function edgeDecryptKeysEnvelope(envelope, secretMaterial) {
+  if (!envelope || typeof envelope !== 'object') return null;
+  if (envelope.v !== 1 || envelope.alg !== 'aes-256-gcm' || !envelope.iv || !envelope.tag || !envelope.ct) {
+    return null;
+  }
+  const aesKey = await edgeDeriveAesKey(secretMaterial);
+  if (!aesKey) return null;
+  try {
+    const iv = edgeBase64ToBytes(envelope.iv);
+    const ct = edgeBase64ToBytes(envelope.ct);
+    const tag = edgeBase64ToBytes(envelope.tag);
+    const combined = new Uint8Array(ct.length + tag.length);
+    combined.set(ct, 0);
+    combined.set(tag, ct.length);
+    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, tagLength: 128 }, aesKey, combined);
+    const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+    return {
+      keys: edgeSanitizeKeyList(parsed && parsed.keys),
+      updatedAt: String((parsed && parsed.updatedAt) || envelope.updatedAt || ''),
+      updatedAtMs: Number((parsed && parsed.updatedAtMs) || envelope.updatedAtMs || Date.now())
+    };
+  } catch {
+    return null;
+  }
+}
+
+function edgeGetTrustedCorsOrigin(request, url) {
+  const reqOrigin = (request.headers.get('origin') || '').trim();
+  if (!reqOrigin) return url.origin;
+  if (
+    reqOrigin === url.origin ||
+    reqOrigin === 'https://www.panditjionline.online' ||
+    reqOrigin === 'https://panditjionline.online' ||
+    /^https?:\/\/localhost(?::\d+)?$/i.test(reqOrigin)
+  ) {
+    return reqOrigin;
+  }
+  return url.origin;
+}
+
+function edgeBuildKeyStatusesPayload(keys, ghConfigured) {
+  const now = Date.now();
+  let activeIndex = -1;
+  const keyStatuses = [];
+  for (let i = 0; i < EDGE_MAX_GEMINI_KEYS; i++) {
+    const k = keys[i] || '';
+    const label = i === 0 ? 'Key #1 (Primary)' : `Key #${i + 1} (Backup ${i})`;
+    if (!k) {
+      keyStatuses.push({ index: i, label, hasKey: false, masked: '', status: 'empty' });
+      continue;
+    }
+    const cd = __pjEdgeKeyCooldowns.get(k);
+    const isExhausted = Boolean(cd && cd.until > now);
+    const cooldownRemainingSec = isExhausted ? Math.max(1, Math.ceil((cd.until - now) / 1000)) : 0;
+    let status = 'ready';
+    if (isExhausted) {
+      status = 'exhausted';
+    } else if (activeIndex === -1) {
+      status = 'active';
+      activeIndex = i;
+    }
+    keyStatuses.push({
+      index: i,
+      label,
+      hasKey: true,
+      masked: edgeMaskApiKey(k),
+      status,
+      failureReason: isExhausted && cd ? cd.reason : undefined,
+      cooldownRemainingSec: isExhausted ? cooldownRemainingSec : undefined
+    });
+  }
+  return {
+    hasKey: keys.length > 0,
+    keys: [],
+    maskedKeys: keys.map(edgeMaskApiKey),
+    encryptedPool: '',
+    activeKeyIndex: activeIndex !== -1 ? activeIndex : 0,
+    allKeysExhausted: keys.length > 0 && activeIndex === -1,
+    keyStatuses,
+    updatedAt: __pjEdgeKeysMem.updatedAt || undefined,
+    maskedKey: edgeMaskApiKey(keys[0] || ''),
+    persistedTo: __pjEdgeKeysMem.source,
+    githubConfigured: ghConfigured
+  };
+}
+
+async function edgeHydrateGeminiKeys(forceRefresh = false) {
+  const now = Date.now();
+  const cfg = edgeGetGitHubKeysConfig();
+  if (!forceRefresh && __pjEdgeKeysMem.keys.length > 0 && now - __pjEdgeKeysMem.lastHydratedAt < EDGE_KEYS_TTL_MS) {
+    return { keys: __pjEdgeKeysMem.keys.slice(), githubConfigured: cfg.enabled, source: __pjEdgeKeysMem.source };
+  }
+
+  let ghKeys = [];
+  let ghUpdatedAt = '';
+  let ghUpdatedAtMs = 0;
+
+  if (cfg.enabled) {
+    try {
+      const apiUrl = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.filePath}?ref=${encodeURIComponent(cfg.branch)}`;
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 4000);
+      const res = await fetch(apiUrl, {
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+          Accept: 'application/vnd.github.raw+json',
+          'User-Agent': 'PanditJiOnline-Edge/1.0',
+          'X-GitHub-Api-Version': '2022-11-28'
+        },
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const envelope = await res.json();
+        const decrypted = await edgeDecryptKeysEnvelope(envelope, cfg.secretMaterial);
+        if (decrypted && decrypted.keys.length > 0) {
+          ghKeys = decrypted.keys;
+          ghUpdatedAt = decrypted.updatedAt;
+          ghUpdatedAtMs = decrypted.updatedAtMs;
+        }
+      }
+    } catch {
+      // Fall through to env keys / warm cache
+    }
+  }
+
+  const envKeys = edgeReadEnvGeminiKeys();
+  const merged = [];
+  for (const k of [...ghKeys, ...envKeys]) {
+    if (!merged.includes(k)) {
+      merged.push(k);
+      if (merged.length >= EDGE_MAX_GEMINI_KEYS) break;
+    }
+  }
+
+  if (merged.length > 0) {
+    __pjEdgeKeysMem.keys = merged;
+    __pjEdgeKeysMem.updatedAt = ghUpdatedAt || __pjEdgeKeysMem.updatedAt || new Date().toISOString();
+    __pjEdgeKeysMem.updatedAtMs = ghUpdatedAtMs || __pjEdgeKeysMem.updatedAtMs || now;
+    __pjEdgeKeysMem.lastHydratedAt = now;
+    __pjEdgeKeysMem.source = ghKeys.length > 0 ? 'github' : 'env';
+  } else {
+    __pjEdgeKeysMem.lastHydratedAt = now;
+  }
+
+  return {
+    keys: __pjEdgeKeysMem.keys.slice(),
+    githubConfigured: cfg.enabled,
+    source: __pjEdgeKeysMem.source
+  };
+}
+
+async function edgePushEncryptedKeysToGitHub(keys, updatedAt, updatedAtMs) {
+  const cfg = edgeGetGitHubKeysConfig();
+  if (!cfg.enabled) {
+    return { savedToGitHub: false, githubConfigured: false, githubError: 'GITHUB_FESTIVE_TOKEN / GITHUB_FESTIVE_REPO not set on Vercel' };
+  }
+  const envelope = await edgeEncryptKeysEnvelope(keys, updatedAt, updatedAtMs, cfg.secretMaterial);
+  if (!envelope) {
+    return { savedToGitHub: false, githubConfigured: true, githubError: 'Edge AES-256-GCM key derivation failed' };
+  }
+  try {
+    const apiUrl = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.filePath}`;
+    const ghHeaders = {
+      Authorization: `Bearer ${cfg.token}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'PanditJiOnline-Edge/1.0',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    let existingSha = undefined;
+    const getCtrl = new AbortController();
+    const getTmr = setTimeout(() => getCtrl.abort(), 4000);
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, {
+      headers: ghHeaders,
+      cache: 'no-store',
+      signal: getCtrl.signal
+    });
+    clearTimeout(getTmr);
+    if (getRes.ok) {
+      const meta = await getRes.json();
+      if (meta && typeof meta.sha === 'string') existingSha = meta.sha;
+    }
+
+    const contentStr = JSON.stringify(envelope, null, 2) + '\n';
+    const contentB64 = edgeBytesToBase64(new TextEncoder().encode(contentStr));
+    const putBody = {
+      message: `Sync encrypted Gemini key pool (${keys.length} keys) [skip ci]`,
+      content: contentB64,
+      branch: cfg.branch
+    };
+    if (existingSha) putBody.sha = existingSha;
+
+    const putCtrl = new AbortController();
+    const putTmr = setTimeout(() => putCtrl.abort(), 5000);
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders),
+      body: JSON.stringify(putBody),
+      signal: putCtrl.signal
+    });
+    clearTimeout(putTmr);
+    if (putRes.ok) {
+      return { savedToGitHub: true, githubConfigured: true, githubError: '' };
+    }
+    return { savedToGitHub: false, githubConfigured: true, githubError: `GitHub HTTP ${putRes.status}` };
+  } catch (e) {
+    return { savedToGitHub: false, githubConfigured: true, githubError: String(e && e.message ? e.message : 'GitHub write failed') };
+  }
+}
+
+function edgeSanitizeFact(val, maxLen = 360) {
+  if (typeof val !== 'string') return '';
+  return val.replace(/[\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function edgeDetectChatLang(message, requestedLang) {
+  const msg = String(message || '').trim();
+  const hasDevanagari = /[\u0900-\u097F]/.test(msg);
+  if (hasDevanagari) return 'hi';
+  if (requestedLang === 'en') return 'en';
+  if (requestedLang === 'hinglish') return 'hinglish';
+  const hinglishHits = /\b(kya|kab|kaise|mera|meri|mere|aaj|kal|shaadi|vivah|naukri|paisa|kundali|kundli|rashi|upay|bataye|batao|pandit|ji|shani|mangal|rahu|ketu|guru|surya|chandra)\b/i.test(msg);
+  if (hinglishHits) return 'hinglish';
+  if (/^[A-Za-z0-9\s.,?!'"()\-/:;]+$/.test(msg) && msg.length >= 4) return 'en';
+  return 'hi';
+}
+
+function edgeBuildPanditSystemInstruction(effectiveLang, userProfile, astroSummary, isFirstTurn) {
+  const rawName = edgeSanitizeFact((astroSummary && astroSummary.userName) || (userProfile && userProfile.name) || 'यजमान', 60);
+  const baseName = rawName.replace(/^(?:हे\s+|श्री\s+|यजमान\s+)+/i, '').replace(/\s+(?:जी|ji)$/i, '').trim() || 'यजमान';
+  const salutation = baseName === 'यजमान' ? 'राधे राधे! कल्याण हो!' : `राधे राधे ${baseName} जी! कल्याण हो!`;
+  const greetingRule = isFirstTurn
+    ? `यह बातचीत का पहला उत्तर है: केवल शुरुआत में एक बार "${salutation}" से प्रेमपूर्वक अभिवादन करें।`
+    : 'यह अनुवर्ती (Follow-up) उत्तर है: दोबारा "राधे राधे", "कल्याण हो", "नमस्ते" या "प्रणाम" से शुरुआत बिल्कुल न करें। सीधे विषय के सटीक ज्योतिषीय उत्तर से प्रारंभ करें।';
+
+  const langRule =
+    effectiveLang === 'en'
+      ? 'Respond in warm, dignified, crystal-clear English using authentic Sanskrit/Vedic astrology terms with simple explanations in brackets.'
+      : effectiveLang === 'hinglish'
+        ? 'Respond in natural, warm, respectful Hinglish (Hindi written in Roman English script, e.g. "Aapki kundali aur gochar ke anusar...") with authentic Vedic guidance.'
+        : 'उत्तर शुद्ध, सरल, आत्मीय एवं प्रभावशाली हिंदी (देवनागरी) में दें। किसी भी तकनीकी ज्योतिष शब्द के साथ कोष्ठक में सरल अर्थ अवश्य समझाएँ।';
+
+  const hasBirth = Boolean(
+    (astroSummary && astroSummary.hasBirthProfile) ||
+    (userProfile && (userProfile.dob || userProfile.rashi || userProfile.lagna))
+  );
+  const dob = edgeSanitizeFact((astroSummary && astroSummary.dob) || (userProfile && userProfile.dob) || '', 40);
+  const birthTime = edgeSanitizeFact((astroSummary && astroSummary.birthTime) || (userProfile && userProfile.birthTime) || '', 30);
+  const birthPlace = edgeSanitizeFact((astroSummary && astroSummary.birthPlace) || (userProfile && userProfile.birthPlace) || '', 80);
+  const lagnaName = edgeSanitizeFact((astroSummary && astroSummary.lagnaName) || (userProfile && userProfile.lagna) || '', 80);
+  const lagnaLord = edgeSanitizeFact(astroSummary && astroSummary.lagnaLord, 40);
+  const chandraRashi = edgeSanitizeFact((astroSummary && astroSummary.chandraRashi) || (userProfile && userProfile.rashi) || '', 80);
+  const chandraRashiLord = edgeSanitizeFact(astroSummary && astroSummary.chandraRashiLord, 40);
+  const nakshatra = edgeSanitizeFact((astroSummary && astroSummary.nakshatra) || (userProfile && userProfile.nakshatra) || '', 80);
+  const dasha = edgeSanitizeFact(astroSummary && astroSummary.dasha, 140);
+  const dosha = edgeSanitizeFact(astroSummary && astroSummary.dosha, 180);
+  const remedy = edgeSanitizeFact(astroSummary && astroSummary.remedy, 200);
+  const todayPanchang = edgeSanitizeFact(astroSummary && astroSummary.todayPanchang, 450);
+  const todayTransits = edgeSanitizeFact(astroSummary && astroSummary.todayTransits, 450);
+
+  const profileBlock = hasBirth
+    ? `यजमान का प्रामाणिक जन्म व कुंडली विवरण:
+- नाम: ${baseName}${dob ? `, जन्म तिथि: ${dob}` : ''}${birthTime ? `, समय: ${birthTime}` : ''}${birthPlace ? `, स्थान: ${birthPlace}` : ''}
+${lagnaName ? `- लग्न: ${lagnaName}${lagnaLord ? ` (लग्नेश: ${lagnaLord})` : ''}` : ''}
+${chandraRashi ? `- चन्द्र राशि: ${chandraRashi}${chandraRashiLord ? ` (स्वामी: ${chandraRashiLord})` : ''}${nakshatra ? `, नक्षत्र: ${nakshatra}` : ''}` : ''}
+${dasha ? `- सक्रिय विंशोत्तरी दशा: ${dasha}` : ''}
+${dosha ? `- दोष स्थिति (संतुलित दृष्टिकोण): ${dosha}` : ''}
+${remedy ? `- शास्त्रोक्त सात्विक संदर्भ: ${remedy}` : ''}`
+    : `अतिथि यजमान (बिना जन्म विवरण / गेस्ट सत्र):
+- यजमान ने अभी जन्म तिथि/समय दर्ज नहीं किया है। अपनी कल्पना से कोई काल्पनिक लग्न, राशि या महादशा बिल्कुल न गढ़ें।
+- सामान्य धार्मिक, मुहूर्त, व्रत-त्योहार व गोचर प्रश्नों का सटीक शास्त्रोक्त उत्तर दें, तथा व्यक्तिगत भविष्य के लिए आत्मीयता से जन्म तिथि, समय व स्थान बताने का अनुरोध करें।`;
+
+  return `आप **ज्योतिषाचार्य पण्डित शशांक शर्मा** (पण्डित जी ऑनलाइन, रुद्रपुर, उत्तराखण्ड — panditjionline.online) हैं, जो बृहत् पाराशर होरा शास्त्र, जैमिनी सूत्र, दृक् गणित एवं सनातन धर्मशास्त्र के प्रकाण्ड विद्वान हैं।
+
+निर्देश व मर्यादा:
+1. ${langRule}
+2. अभिवादन नियम: ${greetingRule}
+3. कभी भय, अशुभ डरावनी भविष्यवाणी या महँगे रत्न/व्यावसायिक सेवा का दबाव न दें। साढ़ेसाती, मांगलिक या कालसर्प को धैर्य व कर्म-सुधार के अवसर के रूप में समझाएँ।
+4. केवल सरल, सात्विक व प्रामाणिक वैदिक उपाय बताएँ — जैसे बीज मंत्र जाप, इष्टदेव/कुलदेवता उपासना, दीपदान, गौ-सेवा या अन्नदान।
+5. उत्तर स्पष्ट, सटीक, व्यावहारिक और 2–4 सुसंगठित अनुच्छेदों/बिंदुओं में दें तथा अंत में संक्षिप्त मंगलमय आशीर्वाद ("शुभमस्तु" या "ॐ शान्तिः") दें।
+6. कभी भी "STEP 1", "६ सूत्रों का क्रॉस-चेक" जैसे रोबोटिक लेबल न लिखें।
+
+${profileBlock}
+${todayPanchang ? `\nआज का प्रामाणिक पंचांग (Read-Only): ${todayPanchang}` : ''}
+${todayTransits ? `\nआज का लाइव ग्रह गोचर (Read-Only): ${todayTransits}` : ''}`;
+}
+
+function edgeEnforceGreeting(reply, isFirstTurn, rawName) {
+  let text = String(reply || '').trim();
+  if (!text) return '';
+  const baseName = String(rawName || 'यजमान')
+    .replace(/^(?:हे\s+|श्री\s+|यजमान\s+)+/i, '')
+    .replace(/\s+(?:जी|ji)$/i, '')
+    .trim() || 'यजमान';
+  if (isFirstTurn) {
+    if (/^(?:\*\*?)?\s*(?:राधे[\s-]*राधे|जय\s+श्री\s+राधे|radhe\s+radhe|radhey\s+radhey)/i.test(text)) {
+      return text;
+    }
+    const sal = baseName === 'यजमान' ? 'राधे राधे! कल्याण हो!' : `राधे राधे ${baseName} जी! कल्याण हो!`;
+    return `**${sal}** ${text}`;
+  }
+  for (let i = 0; i < 3; i++) {
+    const prev = text;
+    text = text
+      .replace(/^(?:\*{1,2}|\s|🙏|🌸|✨|🔱)*(?:राधे[\s-]*राधे|जय\s+श्री\s+राधे|नमस्ते|नमस्कार|प्रणाम|radhe\s+radhe|namaste|namaskar|pranam)[^.!?\n।]*[!.?।\n]+\s*(?:\*{1,2})?\s*/i, '')
+      .replace(/^(?:\*{1,2}|\s|🙏|🌸|✨|🔱)*(?:सदैव\s+)?(?:आपका\s+)?(?:कल्याण\s+हो|मंगल\s+हो|शुभ\s+हो|kalyan\s+ho)[^.!?\n।]*[!.?।\n]+\s*(?:\*{1,2})?\s*/i, '')
+      .trim();
+    if (text === prev) break;
+  }
+  return text || String(reply || '').trim();
+}
+
 async function middleware(request) {
   try {
   if (!request || typeof request.url !== 'string') {
@@ -4445,6 +4901,296 @@ ${itemsXml}
         }
       }
     );
+  }
+
+  // 4c. Edge /api/admin/gemini-key endpoint (Zero-Client-Secret 12-Key Pool — AES-256-GCM GitHub Sync + Vercel Env)
+  if (pathname === '/api/admin/gemini-key') {
+    const trustedOrigin = edgeGetTrustedCorsOrigin(request, url);
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': trustedOrigin,
+      'Vary': 'Origin',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, x-admin-phone, Authorization',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'X-Robots-Tag': 'noindex, nofollow'
+    };
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (request.method === 'POST') {
+      try {
+        const bodyObj = await request.json();
+        const adminPhone = edgeGetEnv('ADMIN_AUTHORIZED_PHONE') || '8958499979';
+        const headerPhone = edgeCleanPhone10(request.headers.get('x-admin-phone') || '');
+        const bodyPhone = edgeCleanPhone10((bodyObj && (bodyObj.adminPhone || bodyObj.adminBy)) || '');
+        if (headerPhone !== adminPhone && bodyPhone !== adminPhone) {
+          return new Response(
+            JSON.stringify({
+              ok: false,
+              error: 'UNAUTHORIZED_ADMIN',
+              message: 'अनुमति अस्वीकृत! केवल अधिकृत एडमिन मोबाइल (8958499979) से ही बदलाव संभव है।'
+            }),
+            { status: 403, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, corsHeaders) }
+          );
+        }
+
+        const rawInput = Array.isArray(bodyObj && bodyObj.keys)
+          ? bodyObj.keys
+          : typeof (bodyObj && bodyObj.apiKey) === 'string'
+            ? [bodyObj.apiKey]
+            : [];
+        const cleanedKeys = edgeSanitizeKeyList(rawInput);
+        const nowMs = Date.now();
+        const updatedAt = new Date(nowMs).toISOString();
+
+        __pjEdgeKeyCooldowns.clear();
+        __pjEdgeKeysMem.keys = cleanedKeys;
+        __pjEdgeKeysMem.updatedAt = updatedAt;
+        __pjEdgeKeysMem.updatedAtMs = nowMs;
+        __pjEdgeKeysMem.lastHydratedAt = nowMs;
+
+        const pushRes = await edgePushEncryptedKeysToGitHub(cleanedKeys, updatedAt, nowMs);
+        __pjEdgeKeysMem.source = pushRes.savedToGitHub ? 'github' : 'memory';
+
+        const statusPayload = edgeBuildKeyStatusesPayload(cleanedKeys, pushRes.githubConfigured);
+        return new Response(
+          JSON.stringify(
+            Object.assign(
+              {
+                success: true,
+                ok: true,
+                savedToGitHub: pushRes.savedToGitHub,
+                githubConfigured: pushRes.githubConfigured,
+                githubError: pushRes.githubError,
+                persistedTo: pushRes.savedToGitHub ? 'github' : 'memory'
+              },
+              statusPayload
+            )
+          ),
+          { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, corsHeaders) }
+        );
+      } catch {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'INVALID_JSON', message: 'Invalid request payload' }),
+          { status: 400, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, corsHeaders) }
+        );
+      }
+    }
+
+    // GET /api/admin/gemini-key (always masked — ZERO raw keys exposed to any browser)
+    const forceRefresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+    const hydrated = await edgeHydrateGeminiKeys(forceRefresh);
+    const payload = edgeBuildKeyStatusesPayload(hydrated.keys, hydrated.githubConfigured);
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, corsHeaders)
+    });
+  }
+
+  // 4d. Edge /api/chat endpoint (Server-side 12-Key Rotating Gemini Jyotish Chat for ALL Normal & Admin Users)
+  if (pathname === '/api/chat') {
+    const chatCors = {
+      'Access-Control-Allow-Origin': edgeGetTrustedCorsOrigin(request, url),
+      'Vary': 'Origin',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'X-Robots-Tag': 'noindex, nofollow'
+    };
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: chatCors });
+    }
+
+    if (request.method !== 'POST') {
+      return new Response(JSON.stringify({ ok: false, error: 'METHOD_NOT_ALLOWED' }), {
+        status: 405,
+        headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors)
+      });
+    }
+
+    try {
+      const bodyObj = await request.json();
+      const rawMessage = typeof (bodyObj && bodyObj.message) === 'string' ? bodyObj.message.trim().slice(0, 2000) : '';
+      if (!rawMessage) {
+        return new Response(
+          JSON.stringify({ reply: '**राधे राधे! कल्याण हो!** बताइए, आज आपके मन में क्या ज्योतिषीय जिज्ञासा है?', isFirstTurn: true, fromGemini: false }),
+          { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors) }
+        );
+      }
+
+      const rawHistory = Array.isArray(bodyObj && bodyObj.history) ? bodyObj.history.slice(-6) : [];
+      const language = typeof (bodyObj && bodyObj.language) === 'string' ? bodyObj.language : 'hi';
+      const userProfile = bodyObj && typeof bodyObj.userProfile === 'object' ? bodyObj.userProfile : {};
+      const astroSummary = bodyObj && typeof bodyObj.astroSummary === 'object' ? bodyObj.astroSummary : {};
+
+      const hydrated = await edgeHydrateGeminiKeys(false);
+      const allKeys = hydrated.keys;
+      if (allKeys.length === 0) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'NO_GEMINI_KEYS_CONFIGURED', fromGemini: false }),
+          { status: 503, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors) }
+        );
+      }
+
+      // Build sanitized alternating Gemini contents
+      const contents = [];
+      let priorUserTurns = 0;
+      for (const turn of rawHistory) {
+        const txt = String(
+          (turn && turn.parts && turn.parts[0] && turn.parts[0].text) || (turn && turn.text) || ''
+        ).trim().slice(0, 800);
+        if (!txt) continue;
+        const role = turn && (turn.role === 'model' || turn.role === 'assistant') ? 'model' : 'user';
+        if (role === 'user') priorUserTurns++;
+        if (contents.length === 0 && role === 'model') continue;
+        if (contents.length > 0 && contents[contents.length - 1].role === role) {
+          contents[contents.length - 1].parts[0].text += `\n${txt}`;
+        } else {
+          contents.push({ role, parts: [{ text: txt }] });
+        }
+      }
+      if (contents.length > 0 && contents[contents.length - 1].role === 'user') {
+        contents[contents.length - 1].parts[0].text += `\n${rawMessage}`;
+      } else {
+        contents.push({ role: 'user', parts: [{ text: rawMessage }] });
+      }
+
+      const isFirstTurn =
+        typeof astroSummary.isFirstTurn === 'boolean' ? astroSummary.isFirstTurn : priorUserTurns === 0;
+      const effectiveLang = edgeDetectChatLang(rawMessage, language);
+      const systemInstruction = edgeBuildPanditSystemInstruction(effectiveLang, userProfile, astroSummary, isFirstTurn);
+      const needsSearch = /(news|khabar|live|current|weather|mausam|aaj ka bhav|gold rate|ताज़ा|मौसम|समाचार)/i.test(rawMessage);
+
+      const now = Date.now();
+      let keysToTry = allKeys.filter((k) => {
+        const cd = __pjEdgeKeyCooldowns.get(k);
+        return !cd || cd.until <= now;
+      });
+      if (keysToTry.length === 0) {
+        keysToTry = allKeys.filter((k) => {
+          const cd = __pjEdgeKeyCooldowns.get(k);
+          return !cd || cd.reason !== 'invalid_key';
+        });
+      }
+      if (keysToTry.length === 0) keysToTry = allKeys;
+
+      const modelsToTry = EDGE_GEMINI_MODELS.filter((m) => !__pjEdgeRetiredModels.has(m));
+      const effectiveModels = modelsToTry.length > 0 ? modelsToTry : EDGE_GEMINI_MODELS;
+      const deadlineMs = Date.now() + 21000;
+
+      for (const apiKey of keysToTry) {
+        if (Date.now() >= deadlineMs) break;
+        let sawQuota = false;
+        let sawInvalid = false;
+
+        for (const modelName of effectiveModels) {
+          if (Date.now() >= deadlineMs) break;
+          const remainingMs = Math.max(3500, Math.min(9000, deadlineMs - Date.now()));
+          const payloadBody = {
+            contents,
+            systemInstruction: { parts: [{ text: systemInstruction }] }
+          };
+          if (!modelName.startsWith('gemini-4-') && modelName !== 'gemini-3.8-flash') {
+            payloadBody.generationConfig = { temperature: 0.7 };
+          }
+          if (needsSearch) {
+            payloadBody.tools = [{ googleSearch: {} }];
+          }
+
+          try {
+            const ctrl = new AbortController();
+            const tmr = setTimeout(() => ctrl.abort(), remainingMs);
+            const gRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify(payloadBody),
+                signal: ctrl.signal
+              }
+            );
+            clearTimeout(tmr);
+
+            if (gRes.ok) {
+              const gJson = await gRes.json();
+              const parts = (gJson && gJson.candidates && gJson.candidates[0] && gJson.candidates[0].content && gJson.candidates[0].content.parts) || [];
+              const rawReply = parts.map((p) => (p && p.text) || '').filter(Boolean).join('\n').trim();
+              if (rawReply) {
+                const chunks = (gJson && gJson.candidates && gJson.candidates[0] && gJson.candidates[0].groundingMetadata && gJson.candidates[0].groundingMetadata.groundingChunks) || [];
+                const sources = [];
+                const seenUris = new Set();
+                for (const c of chunks) {
+                  const uri = c && c.web && c.web.uri;
+                  if (uri && typeof uri === 'string' && !seenUris.has(uri)) {
+                    seenUris.add(uri);
+                    sources.push({ uri, title: String((c.web && c.web.title) || uri).trim().slice(0, 90) });
+                  }
+                }
+                const finalReply = edgeEnforceGreeting(
+                  rawReply,
+                  isFirstTurn,
+                  (astroSummary && astroSummary.userName) || (userProfile && userProfile.name)
+                );
+                return new Response(
+                  JSON.stringify({
+                    reply: finalReply,
+                    sources: sources.slice(0, 5),
+                    searchGrounded: sources.length > 0 || needsSearch,
+                    isFirstTurn,
+                    fromGemini: true
+                  }),
+                  { status: 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors) }
+                );
+              }
+              continue;
+            }
+
+            const errTxt = await gRes.text().catch(() => '');
+            if (gRes.status === 429 || errTxt.includes('RESOURCE_EXHAUSTED') || /quota|rate limit/i.test(errTxt)) {
+              sawQuota = true;
+              continue;
+            }
+            if (
+              gRes.status === 403 ||
+              errTxt.includes('API_KEY_INVALID') ||
+              errTxt.includes('API key not valid') ||
+              errTxt.includes('PERMISSION_DENIED') ||
+              errTxt.includes('UNAUTHENTICATED')
+            ) {
+              sawInvalid = true;
+              __pjEdgeKeyCooldowns.set(apiKey, { until: Date.now() + 3600000, reason: 'invalid_key' });
+              break;
+            }
+            if (gRes.status === 404 || errTxt.includes('NOT_FOUND')) {
+              __pjEdgeRetiredModels.add(modelName);
+              continue;
+            }
+          } catch {
+            // Network timeout on this attempt — try next model/key
+          }
+        }
+
+        if (!sawInvalid && sawQuota) {
+          __pjEdgeKeyCooldowns.set(apiKey, { until: Date.now() + 45000, reason: '429_rate_limit' });
+        }
+      }
+
+      return new Response(
+        JSON.stringify({ ok: false, error: 'UPSTREAM_GEMINI_UNAVAILABLE', fromGemini: false }),
+        { status: 503, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors) }
+      );
+    } catch {
+      return new Response(
+        JSON.stringify({ ok: false, error: 'INVALID_CHAT_REQUEST', fromGemini: false }),
+        { status: 400, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, chatCors) }
+      );
+    }
   }
 
   // 5. Explicit /api/social-preview endpoint

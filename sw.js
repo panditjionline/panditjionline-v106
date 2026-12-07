@@ -1,6 +1,6 @@
-// Pandit Ji Online — Instant-Update Native Code-Split Service Worker (v124)
+// Pandit Ji Online — Instant-Update Native Code-Split Service Worker (v125)
 // Active ONLY on live production domain (panditjionline.online); self-unregisters on local/preview hosts
-const CACHE_NAME = 'panditjionline-v124';
+const CACHE_NAME = 'panditjionline-v125';
 const IS_LIVE_PROD_HOST = /^(?:www\.)?panditjionline\.online$/i.test(self.location.hostname || '');
 const PRECACHE_ASSETS = [
   '/pandit-avatar-96.webp',
